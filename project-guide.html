@@ -1,0 +1,3338 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisuCode — Complete Codebase Guide</title>
+  <style>
+    :root,
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f6f5f1;
+      --surface: #ffffff;
+      --surface-2: #efede7;
+      --surface-3: #e5e2da;
+      --ink: #1c2026;
+      --ink-2: #343b46;
+      --muted: #5d6573;
+      --line: #dedad0;
+      --line-strong: #c8c3b6;
+      --accent: #145c8e;
+      --accent-soft: #e6f0f7;
+      --accent-ink: #0f466e;
+      --ok: #1d6f3b;
+      --ok-soft: #e8f4ec;
+      --warn: #8c4f08;
+      --warn-soft: #fbf2e1;
+      --err: #b3261e;
+      --err-soft: #fbeae8;
+      --code-bg: #f3f1eb;
+      --code-ink: #1e232a;
+      --tok-kw: #145c8e;
+      --tok-str: #1d6f3b;
+      --tok-num: #8c4f08;
+      --tok-cmt: #6d7480;
+      --tok-type: #7a3e65;
+      --svg-bg: #faf9f6;
+      --svg-node: #ffffff;
+      --svg-node-alt: #e6f0f7;
+      --svg-node-data: #e8f4ec;
+      --svg-node-warn: #fbf2e1;
+      --svg-stroke: #8c96a4;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #111418;
+      --surface: #181c22;
+      --surface-2: #1f242c;
+      --surface-3: #282e38;
+      --ink: #e5e9f0;
+      --ink-2: #cbd2dc;
+      --muted: #929ba8;
+      --line: #2a313c;
+      --line-strong: #3b4453;
+      --accent: #6eb4e8;
+      --accent-soft: #162a3a;
+      --accent-ink: #9ad0f5;
+      --ok: #5ec483;
+      --ok-soft: #13281b;
+      --warn: #eab05e;
+      --warn-soft: #2b2112;
+      --err: #ee7d75;
+      --err-soft: #2d1616;
+      --code-bg: #14181e;
+      --code-ink: #dde3ec;
+      --tok-kw: #78b9eb;
+      --tok-str: #74cc92;
+      --tok-num: #eab05e;
+      --tok-cmt: #737d8c;
+      --tok-type: #d199bf;
+      --svg-bg: #14181e;
+      --svg-node: #1e242c;
+      --svg-node-alt: #162a3a;
+      --svg-node-data: #13281b;
+      --svg-node-warn: #2b2112;
+      --svg-stroke: #5b6575;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, kbd, .mono {
+      font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    p { margin: 0 0 12px; max-width: 72ch; }
+    ul, ol { margin: 0 0 14px; padding-left: 20px; max-width: 72ch; }
+    li { margin-bottom: 5px; }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 13px;
+    }
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box svg {
+      position: absolute;
+      left: 10px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 240px;
+      height: 34px;
+      padding: 0 36px 0 32px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 13px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+    .search-kbd {
+      position: absolute;
+      right: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      padding: 0 5px;
+      line-height: 18px;
+      pointer-events: none;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn-sm { height: 28px; padding: 0 9px; font-size: 12px; }
+    .btn-accent {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .mobile-menu-btn { display: none; }
+
+    /* Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 268px minmax(0, 1fr);
+      max-width: 1420px;
+      margin: 0 auto;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 56px;
+      height: calc(100vh - 56px);
+      overflow-y: auto;
+      padding: 18px 14px 36px;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .nav-group-label {
+      margin: 16px 8px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .nav-group-label:first-child { margin-top: 2px; }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--ink-2);
+      border-left: 2px solid transparent;
+    }
+    .nav-link:hover {
+      background: var(--surface-2);
+      text-decoration: none;
+    }
+    .nav-link.active {
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-count {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main */
+    .main {
+      padding: 32px 40px 96px;
+      min-width: 0;
+    }
+    .section {
+      margin-bottom: 52px;
+      scroll-margin-top: 76px;
+    }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+    h3 {
+      margin: 26px 0 10px;
+      font-size: 16px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+    .lead {
+      font-size: 16px;
+      color: var(--ink-2);
+      max-width: 68ch;
+    }
+    .kicker {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      margin: 14px 0 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    th {
+      background: var(--surface-2);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    td code, li code, p code {
+      font-size: 12.5px;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    /* Callout boxes */
+    .callout {
+      padding: 12px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent);
+      background: var(--surface);
+      margin: 14px 0;
+      max-width: 72ch;
+      font-size: 14px;
+    }
+    .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+    .callout strong { color: var(--ink); }
+
+    /* Stat strip */
+    .facts-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+    .fact-item {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .fact-num {
+      display: block;
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .fact-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* File Tree */
+    .tree-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tree-filter {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      width: 240px;
+    }
+    .tree-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      padding: 12px 14px;
+    }
+    .tree-folder {
+      margin: 4px 0;
+    }
+    .tree-folder-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      text-align: left;
+      padding: 4px 6px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tree-folder-btn:hover { background: var(--surface-2); }
+    .tree-chevron {
+      display: inline-flex;
+      transition: transform 140ms ease;
+      color: var(--muted);
+    }
+    .tree-folder.collapsed > .tree-folder-btn .tree-chevron {
+      transform: rotate(-90deg);
+    }
+    .tree-folder.collapsed > .tree-children { display: none; }
+    .tree-children {
+      padding-left: 18px;
+      border-left: 1px solid var(--line);
+      margin-left: 10px;
+    }
+    .tree-file {
+      display: grid;
+      grid-template-columns: minmax(190px, 260px) minmax(0, 1fr);
+      gap: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 13px;
+      align-items: baseline;
+    }
+    .tree-file:hover { background: var(--surface-2); }
+    .tree-file-name {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--accent-ink);
+      word-break: break-word;
+    }
+    .tree-file-desc { color: var(--ink-2); }
+
+    /* Diagrams & Tabs */
+    .diagram-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .tab-btn:hover { background: var(--surface-2); }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    .diagram-panel {
+      display: none;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--svg-bg);
+      padding: 16px;
+      overflow-x: auto;
+    }
+    .diagram-panel.active { display: block; }
+    .diagram-panel svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+    .diagram-caption {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      max-width: none;
+    }
+
+    /* Component Deep Dive */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    .match-status {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .comp-group {
+      margin-top: 28px;
+    }
+    .comp-group-title {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .comp-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      margin-bottom: 14px;
+      scroll-margin-top: 76px;
+    }
+    .comp-card.hidden { display: none; }
+    .comp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .comp-head:hover { background: var(--surface-2); }
+    .comp-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .comp-path {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink-2);
+    }
+    .badge.core { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
+    .badge.server { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .badge.viewer { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .badge.cli { background: var(--surface-3); color: var(--ink); border-color: transparent; }
+
+    .comp-body {
+      padding: 0 16px 16px;
+      border-top: 1px solid var(--line);
+    }
+    .comp-card.collapsed .comp-body { display: none; }
+    .comp-card.collapsed .comp-chevron { transform: rotate(-90deg); }
+    .comp-chevron {
+      color: var(--muted);
+      transition: transform 140ms ease;
+      flex-shrink: 0;
+    }
+
+    .comp-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin: 12px 0;
+    }
+    .meta-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .meta-text { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+
+    /* Code blocks */
+    .code-block {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+      margin: 12px 0 10px;
+      background: var(--code-bg);
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .code-file {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: var(--ink-2);
+    }
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--surface-3); }
+    .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+    pre.code-pre {
+      margin: 0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.52;
+      color: var(--code-ink);
+      tab-size: 2;
+    }
+    .tok-kw { color: var(--tok-kw); font-weight: 600; }
+    .tok-str { color: var(--tok-str); }
+    .tok-num { color: var(--tok-num); }
+    .tok-cmt { color: var(--tok-cmt); font-style: italic; }
+    .tok-type { color: var(--tok-type); }
+
+    .callouts {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .callouts li { margin-bottom: 4px; }
+
+    /* Two-column compare for Better Structure */
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin: 14px 0;
+    }
+    .split-pane {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      padding: 14px 16px;
+    }
+    .split-pane h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+    .split-pane pre {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      color: var(--ink-2);
+    }
+
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        top: 56px;
+        left: 0;
+        bottom: 0;
+        width: 270px;
+        z-index: 50;
+        transform: translateX(-100%);
+        transition: transform 160ms ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
+      .main { padding: 22px 18px 80px; }
+      .search-input { width: 170px; }
+      .tree-file { grid-template-columns: 1fr; gap: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" class="btn btn-sm mobile-menu-btn" id="menuBtn" aria-label="Toggle navigation">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <svg width="24" height="16" viewBox="0 0 620 384" aria-hidden="true">
+        <polygon fill="currentColor" points="13,0 153,0 359,381 198,384 168,367 1,22"/>
+        <polygon fill="var(--accent)" points="368,0 603,0 620,20 581,104 310,104 351,10"/>
+        <polygon fill="var(--accent)" opacity="0.72" points="310,135 551,135 559,144 518,236 508,239 295,239 283,195"/>
+        <polygon fill="var(--accent)" opacity="0.45" points="321,269 488,269 496,280 453,372 439,383 380,383 371,374 323,277"/>
+      </svg>
+      <span>VisuCode</span>
+      <span class="brand-sub">Codebase Guide (v0.1.0)</span>
+    </div>
+    <div class="topbar-controls">
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <input type="search" id="globalSearch" class="search-input" placeholder="Filter modules or symbols…" aria-label="Filter modules" />
+        <kbd class="search-kbd">/</kbd>
+      </div>
+      <button type="button" class="btn btn-sm" id="toggleAllBtn" title="Expand or collapse all module cards">Collapse all</button>
+      <button type="button" class="btn btn-sm" id="themeToggle" aria-label="Toggle dark mode">
+        <svg id="themeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+        <span id="themeLabel">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Guide sections">
+      <div class="nav-group-label">Architecture</div>
+      <a class="nav-link active" href="#big-picture">Big Picture &amp; Choices</a>
+      <a class="nav-link" href="#file-tree">File &amp; Folder Tree</a>
+      <a class="nav-link" href="#end-to-end-flows">End-to-End Flows</a>
+
+      <div class="nav-group-label">Module Deep Dive</div>
+      <a class="nav-link" href="#grp-foundation">Core Contracts &amp; IO <span class="nav-count">9</span></a>
+      <a class="nav-link" href="#grp-analysis">Scanner, Evidence &amp; Check <span class="nav-count">6</span></a>
+      <a class="nav-link" href="#grp-mutations">Ops, Locks &amp; History <span class="nav-count">9</span></a>
+      <a class="nav-link" href="#grp-layout">Layout &amp; Rendering <span class="nav-count">11</span></a>
+      <a class="nav-link" href="#grp-lifecycle">Lifecycle &amp; Docs <span class="nav-count">7</span></a>
+      <a class="nav-link" href="#grp-agents">Agent Kit &amp; MCP <span class="nav-count">3</span></a>
+      <a class="nav-link" href="#grp-cli">CLI Entry &amp; Commands <span class="nav-count">3</span></a>
+      <a class="nav-link" href="#grp-server">HTTP/WS Server <span class="nav-count">1</span></a>
+      <a class="nav-link" href="#grp-viewer">React Viewer <span class="nav-count">13</span></a>
+      <a class="nav-link" href="#grp-tests">Tests &amp; Fixtures <span class="nav-count">1</span></a>
+
+      <div class="nav-group-label">Reference &amp; Roadmap</div>
+      <a class="nav-link" href="#rules-ops">Rules &amp; Patch Ops</a>
+      <a class="nav-link" href="#security">Security Boundaries</a>
+      <a class="nav-link" href="#better-structure">Better File Structure</a>
+      <a class="nav-link" href="#future-scope">Future Improvements</a>
+    </nav>
+
+    <main class="main">
+      <!-- SECTION 1: BIG PICTURE -->
+      <section class="section" id="big-picture">
+        <div class="kicker">Project Overview</div>
+        <h1>VisuCode (<code>vibemap</code>): Living Visual Project Memory</h1>
+        <p class="lead">
+          VisuCode keeps architecture diagrams, flow sequences, data models, and engineering decisions inside a git-committed <code>.vibemap/</code> folder right next to your code.
+          Coding agents describe <em>meaning</em>—components, edges, and code references—using YAML or JSON patch operations, while the tool computes layouts, verifies every reference against real files and symbols, and protects human edits with locks.
+          Humans inspect diagrams, pin positions, record notes, and review git/journal timelines in a local-only React + SVG viewer.
+        </p>
+
+        <div class="facts-strip">
+          <div class="fact-item"><span class="fact-num">38</span><span class="fact-label">Core TypeScript modules (<code>src/core</code>)</span></div>
+          <div class="fact-item"><span class="fact-num">15</span><span class="fact-label">Viewer source files (<code>viewer/src</code>)</span></div>
+          <div class="fact-item"><span class="fact-num">4</span><span class="fact-label">Map types (graph, sequence, erd, mermaid)</span></div>
+          <div class="fact-item"><span class="fact-num">17</span><span class="fact-label">Atomic YAML patch ops</span></div>
+          <div class="fact-item"><span class="fact-num">20</span><span class="fact-label">Vitest suites + 200-seed layout fuzzer</span></div>
+          <div class="fact-item"><span class="fact-num">0</span><span class="fact-label">Cloud calls, accounts, or telemetry</span></div>
+        </div>
+
+        <h3>Architecture Choices &amp; Deliberate Trade-offs</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th>Chosen Approach</th>
+                <th>Alternative Considered</th>
+                <th>Why This Was Chosen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Layout Engine</strong></td>
+                <td>Custom compound layered layout (<code>src/core/layout.ts</code>)</td>
+                <td><code>elkjs</code> (kept opt-in in <code>layout-elk.ts</code>)</td>
+                <td>ELK 0.12 crashed on 5 of 8 grouped fixture maps and created label overlaps. The custom engine runs in 0.7–12 ms (3–50&times; faster), supports pinned coordinates, and hits 0 hard violations across 200 fuzzed graphs.</td>
+              </tr>
+              <tr>
+                <td><strong>Viewer Canvas</strong></td>
+                <td>Hand-written React SVG (<code>MapCanvas.tsx</code>)</td>
+                <td>Excalidraw canvas (kept as exporter in <code>render.ts</code>)</td>
+                <td>Excalidraw is pre-1.0 with volatile scene-update and undo semantics. Direct SVG gives full control over diff ghosts, lock badges, hover tooltips, pan/zoom readability floors, and accessible DOM nodes.</td>
+              </tr>
+              <tr>
+                <td><strong>Local Server</strong></td>
+                <td>Native Node <code>http</code> + <code>ws</code> (<code>server.ts</code>)</td>
+                <td>Fastify or Express</td>
+                <td>Zero middleware overhead and direct control over loopback binding, timing-safe token checks, <code>Host</code>/<code>Origin</code> allowlists, and symlink-safe static serving.</td>
+              </tr>
+              <tr>
+                <td><strong>YAML Writes</strong></td>
+                <td><code>yaml</code> Document API + atomic temp/fsync/rename</td>
+                <td><code>JSON.stringify</code> or full-object YAML dump</td>
+                <td>Patching via the AST <code>Document</code> preserves human comments and key ordering while <code>forceBlockStyle</code> keeps git diffs line-by-line rather than collapsing into single-line flow arrays.</td>
+              </tr>
+              <tr>
+                <td><strong>CLI Startup</strong></td>
+                <td>Zero-dep fast hook shim (<code>cli.ts</code>) lazy-loading <code>main.ts</code></td>
+                <td>Single monolithic Commander entrypoint</td>
+                <td>Claude Code invokes <code>hook post-edit</code> after every file write. Handling that event with only <code>node:fs</code> and <code>node:path</code> skips loading Commander, TypeScript, and Chokidar (~1s saved).</td>
+              </tr>
+              <tr>
+                <td><strong>Shared Domain</strong></td>
+                <td>Browser-safe <code>src/core/types.ts</code> &amp; <code>layout.ts</code></td>
+                <td>Separate backend/frontend type definitions</td>
+                <td>Vite aliases <code>@core</code> to <code>src/core</code>, so the browser runs the exact same layout engine and type contracts as the CLI and server without duplicating geometry logic.</td>
+              </tr>
+              <tr>
+                <td><strong>Repo Packaging</strong></td>
+                <td>Single npm package with folder boundaries</td>
+                <td>pnpm workspaces</td>
+                <td><code>pnpm</code> was unavailable in the target environment and <code>vibemap</code> is taken on npm, so keeping <code>private: true</code> with strict internal boundaries avoids multi-package build friction.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 2: FILE & FOLDER TREE -->
+      <section class="section" id="file-tree">
+        <div class="section-head">
+          <h2>File &amp; Folder Structure</h2>
+          <span class="nav-count" id="treeCount"></span>
+        </div>
+        <p>Every source, configuration, test, and runtime artifact in the repository, with its exact single-responsibility summary.</p>
+        <div class="tree-toolbar">
+          <input type="search" class="tree-filter" id="treeFilter" placeholder="Filter file paths or descriptions…" aria-label="Filter file tree" />
+          <button type="button" class="btn btn-sm" id="treeExpandAll">Expand all</button>
+          <button type="button" class="btn btn-sm" id="treeCollapseAll">Collapse all</button>
+        </div>
+        <div class="tree-box" id="treeContainer"></div>
+      </section>
+
+      <!-- SECTION 3: END-TO-END FLOWS -->
+      <section class="section" id="end-to-end-flows">
+        <div class="section-head">
+          <h2>End-to-End Flows (Visualized)</h2>
+        </div>
+        <div class="diagram-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-diagram="arch">1. System Architecture</button>
+          <button type="button" class="tab-btn" data-diagram="agent">2. Agent Edit &amp; Verify Loop</button>
+          <button type="button" class="tab-btn" data-diagram="viewer">3. Viewer Edit, WS &amp; Rebase</button>
+          <button type="button" class="tab-btn" data-diagram="layout">4. Compound Layout Pipeline</button>
+        </div>
+
+        <!-- Diagram 1: System Architecture -->
+        <div class="diagram-panel active" id="diag-arch">
+          <svg viewBox="0 0 920 380" width="920" height="380" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+            <defs>
+              <marker id="arr1" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="var(--svg-stroke)"/></marker>
+            </defs>
+            <!-- Outer groups -->
+            <rect x="16" y="20" width="210" height="340" rx="10" fill="none" stroke="var(--line-strong)" stroke-dasharray="5 4"/>
+            <text x="28" y="42" font-size="11" font-weight="700" fill="var(--muted)">ENTRYPOINTS</text>
+
+            <rect x="260" y="20" width="370" height="225" rx="10" fill="none" stroke="var(--line-strong)" stroke-dasharray="5 4"/>
+            <text x="272" y="42" font-size="11" font-weight="700" fill="var(--muted)">DOMAIN &amp; ENGINE (src/core)</text>
+
+            <rect x="260" y="262" width="370" height="98" rx="10" fill="none" stroke="var(--line-strong)" stroke-dasharray="5 4"/>
+            <text x="272" y="284" font-size="11" font-weight="700" fill="var(--muted)">GIT-COMMITTED MEMORY (.vibemap/)</text>
+
+            <rect x="664" y="20" width="240" height="340" rx="10" fill="none" stroke="var(--line-strong)" stroke-dasharray="5 4"/>
+            <text x="676" y="42" font-size="11" font-weight="700" fill="var(--muted)">LOCAL SERVER &amp; UI</text>
+
+            <!-- Entrypoints -->
+            <rect x="34" y="62" width="174" height="58" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="121" y="86" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">CLI &amp; Fast Hook</text>
+            <text x="121" y="104" text-anchor="middle" font-size="11" fill="var(--muted)">src/cli/cli.ts &amp; main.ts</text>
+
+            <rect x="34" y="142" width="174" height="58" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="121" y="166" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">MCP Stdio Server</text>
+            <text x="121" y="184" text-anchor="middle" font-size="11" fill="var(--muted)">src/agent-kit/mcp.ts (8 tools)</text>
+
+            <rect x="34" y="222" width="174" height="58" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="121" y="246" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Rules &amp; Guide Gen</text>
+            <text x="121" y="264" text-anchor="middle" font-size="11" fill="var(--muted)">guide.ts &amp; rules.ts</text>
+
+            <!-- Core boxes -->
+            <rect x="280" y="62" width="155" height="52" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="357" y="84" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Scanner &amp; Evidence</text>
+            <text x="357" y="101" text-anchor="middle" font-size="11" fill="var(--muted)">TS AST, Python, Prisma</text>
+
+            <rect x="455" y="62" width="155" height="52" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="532" y="84" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Validator &amp; Drift</text>
+            <text x="532" y="101" text-anchor="middle" font-size="11" fill="var(--muted)">E001–E018, W101–W127</text>
+
+            <rect x="280" y="132" width="155" height="52" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="357" y="154" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Ops &amp; Atomic Writer</text>
+            <text x="357" y="171" text-anchor="middle" font-size="11" fill="var(--muted)">YAML Doc, Locks, Journal</text>
+
+            <rect x="455" y="132" width="155" height="52" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="532" y="154" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Layout &amp; Render</text>
+            <text x="532" y="171" text-anchor="middle" font-size="11" fill="var(--muted)">Graph/Seq/ERD, SVG/Excal</text>
+
+            <rect x="280" y="196" width="330" height="36" rx="6" fill="var(--svg-node-warn)" stroke="var(--warn)" stroke-width="1.2"/>
+            <text x="445" y="219" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Shared Schema &amp; Path Security (schema.ts, paths.ts, types.ts)</text>
+
+            <!-- Storage -->
+            <rect x="280" y="296" width="102" height="48" rx="6" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.2"/>
+            <text x="331" y="317" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">maps/*.yaml</text>
+            <text x="331" y="333" text-anchor="middle" font-size="10.5" fill="var(--muted)">Agent-authored</text>
+
+            <rect x="394" y="296" width="104" height="48" rx="6" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.2"/>
+            <text x="446" y="317" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">layouts/ &amp; locks</text>
+            <text x="446" y="333" text-anchor="middle" font-size="10.5" fill="var(--muted)">Human-owned</text>
+
+            <rect x="510" y="296" width="100" height="48" rx="6" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.2"/>
+            <text x="560" y="317" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">.cache/</text>
+            <text x="560" y="333" text-anchor="middle" font-size="10.5" fill="var(--muted)">facts, journal</text>
+
+            <!-- Server & UI -->
+            <rect x="684" y="62" width="200" height="72" rx="7" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.4"/>
+            <text x="784" y="86" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">HTTP + WS Server</text>
+            <text x="784" y="104" text-anchor="middle" font-size="11" fill="var(--muted)">src/server/server.ts (:4317)</text>
+            <text x="784" y="120" text-anchor="middle" font-size="11" fill="var(--muted)">Chokidar + Token/Host/Origin</text>
+
+            <rect x="684" y="170" width="200" height="72" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="784" y="194" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">React 19 Viewer</text>
+            <text x="784" y="212" text-anchor="middle" font-size="11" fill="var(--muted)">viewer/src/App.tsx + MapCanvas</text>
+            <text x="784" y="228" text-anchor="middle" font-size="11" fill="var(--muted)">Imports @core/layout directly</text>
+
+            <rect x="684" y="276" width="200" height="58" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.2"/>
+            <text x="784" y="300" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Static HTML / PR Export</text>
+            <text x="784" y="317" text-anchor="middle" font-size="11" fill="var(--muted)">static-export.ts &amp; pr-summary.ts</text>
+
+            <!-- Arrows -->
+            <path d="M208,91 L276,91" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr1)"/>
+            <path d="M208,171 L276,158" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr1)"/>
+            <path d="M357,184 L357,292" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr1)"/>
+            <path d="M610,98 L680,98" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr1)"/>
+            <path d="M610,158 L680,196" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr1)"/>
+            <path d="M784,134 L784,166" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr1)"/>
+            <path d="M610,320 L784,320 L784,138" fill="none" stroke="var(--svg-stroke)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr1)"/>
+          </svg>
+          <p class="diagram-caption">All three entrypoints (CLI, MCP, HTTP/WS server) share the same pure-ish TypeScript core. The React viewer bundles <code>src/core/layout.ts</code> directly so geometry calculation happens locally at 60fps in the browser without server round-trips.</p>
+        </div>
+
+        <!-- Diagram 2: Agent Edit Loop -->
+        <div class="diagram-panel" id="diag-agent">
+          <svg viewBox="0 0 920 260" width="920" height="260" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+            <defs>
+              <marker id="arr2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="var(--svg-stroke)"/></marker>
+            </defs>
+            <rect x="20" y="34" width="150" height="72" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="95" y="60" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">1. Orient</text>
+            <text x="95" y="78" text-anchor="middle" font-size="11" fill="var(--muted)">vibemap context</text>
+            <text x="95" y="94" text-anchor="middle" font-size="10.5" fill="var(--muted)">reads maps, locks, drift</text>
+
+            <rect x="200" y="34" width="150" height="72" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="275" y="60" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">2. Edit Code</text>
+            <text x="275" y="78" text-anchor="middle" font-size="11" fill="var(--muted)">hook post-edit</text>
+            <text x="275" y="94" text-anchor="middle" font-size="10.5" fill="var(--muted)">records .cache/pending.json</text>
+
+            <rect x="380" y="34" width="160" height="72" rx="7" fill="var(--svg-node-warn)" stroke="var(--warn)" stroke-width="1.4"/>
+            <text x="460" y="60" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">3. Patch Map</text>
+            <text x="460" y="78" text-anchor="middle" font-size="11" fill="var(--muted)">vibemap patch / MCP</text>
+            <text x="460" y="94" text-anchor="middle" font-size="10.5" fill="var(--muted)">YAML Doc + assertLocks</text>
+
+            <rect x="570" y="34" width="150" height="72" rx="7" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.4"/>
+            <text x="645" y="60" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">4. Verify</text>
+            <text x="645" y="78" text-anchor="middle" font-size="11" fill="var(--muted)">vibemap check</text>
+            <text x="645" y="94" text-anchor="middle" font-size="10.5" fill="var(--muted)">scan + refs + layoutQuality</text>
+
+            <rect x="750" y="34" width="150" height="72" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="825" y="60" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">5. Record</text>
+            <text x="825" y="78" text-anchor="middle" font-size="11" fill="var(--muted)">vibemap change add</text>
+            <text x="825" y="94" text-anchor="middle" font-size="10.5" fill="var(--muted)">auto delta from baseline</text>
+
+            <path d="M170,70 L196,70" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr2)"/>
+            <path d="M350,70 L376,70" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr2)"/>
+            <path d="M540,70 L566,70" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr2)"/>
+            <path d="M720,70 L746,70" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+            <!-- Gates -->
+            <rect x="200" y="156" width="250" height="68" rx="7" fill="var(--svg-node)" stroke="var(--err)" stroke-width="1.3" stroke-dasharray="4 3"/>
+            <text x="325" y="180" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Claude Stop Hook Gate</text>
+            <text x="325" y="197" text-anchor="middle" font-size="11" fill="var(--muted)">vibemap hook stop exits 2 if drift or</text>
+            <text x="325" y="212" text-anchor="middle" font-size="11" fill="var(--muted)">validation errors remain</text>
+
+            <rect x="520" y="156" width="250" height="68" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.3"/>
+            <text x="645" y="180" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">Git Commit Hooks (optional)</text>
+            <text x="645" y="197" text-anchor="middle" font-size="11" fill="var(--muted)">pre-commit runs vibemap check;</text>
+            <text x="645" y="212" text-anchor="middle" font-size="11" fill="var(--muted)">post-commit runs change seal --latest</text>
+
+            <path d="M645,106 L645,152" fill="none" stroke="var(--svg-stroke)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr2)"/>
+            <path d="M275,106 L275,152" fill="none" stroke="var(--svg-stroke)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr2)"/>
+          </svg>
+          <p class="diagram-caption">In <code>every-change</code> tracking mode, edits touched by an agent are captured in <code>.vibemap/.cache/pending.json</code> so the Stop hook or <code>vibemap drift</code> catches stale maps before a session ends.</p>
+        </div>
+
+        <!-- Diagram 3: Viewer Live Update & Rebase -->
+        <div class="diagram-panel" id="diag-viewer">
+          <svg viewBox="0 0 920 280" width="920" height="280" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+            <defs>
+              <marker id="arr3" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="var(--svg-stroke)"/></marker>
+            </defs>
+            <rect x="24" y="28" width="190" height="66" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="119" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Viewer (App.tsx)</text>
+            <text x="119" y="72" text-anchor="middle" font-size="11" fill="var(--muted)">POST /api/maps/:id/ops</text>
+            <text x="119" y="86" text-anchor="middle" font-size="10.5" fill="var(--muted)">sends baseRev + origin: human</text>
+
+            <rect x="260" y="28" width="190" height="66" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="355" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">applyOpsToFile()</text>
+            <text x="355" y="72" text-anchor="middle" font-size="11" fill="var(--muted)">checks sha1(file) === baseRev</text>
+            <text x="355" y="86" text-anchor="middle" font-size="10.5" fill="var(--muted)">auto-locks edited nodes</text>
+
+            <rect x="496" y="28" width="190" height="66" rx="7" fill="var(--svg-node-warn)" stroke="var(--warn)" stroke-width="1.4"/>
+            <text x="591" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">tryRebase() on 409</text>
+            <text x="591" y="72" text-anchor="middle" font-size="11" fill="var(--muted)">diffMaps() checks disjoint IDs</text>
+            <text x="591" y="86" text-anchor="middle" font-size="10.5" fill="var(--muted)">merges or returns 409 conflict</text>
+
+            <rect x="732" y="28" width="166" height="66" rx="7" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.4"/>
+            <text x="815" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">WS Broadcast</text>
+            <text x="815" y="72" text-anchor="middle" font-size="11" fill="var(--muted)">recentWrites suppresses</text>
+            <text x="815" y="86" text-anchor="middle" font-size="10.5" fill="var(--muted)">chokidar echo (2.5s)</text>
+
+            <rect x="260" y="160" width="220" height="72" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="370" y="186" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">External Disk Edit (Agent)</text>
+            <text x="370" y="204" text-anchor="middle" font-size="11" fill="var(--muted)">chokidar 120ms debounce</text>
+            <text x="370" y="219" text-anchor="middle" font-size="10.5" fill="var(--muted)">if invalid YAML: keeps last-good</text>
+
+            <rect x="540" y="160" width="240" height="72" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="660" y="186" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Viewer Echo / Edit Guard</text>
+            <text x="660" y="204" text-anchor="middle" font-size="11" fill="var(--muted)">lastOwnOp (1.6s) ignores self WS</text>
+            <text x="660" y="219" text-anchor="middle" font-size="10.5" fill="var(--muted)">edit mode queues pendingDetail banner</text>
+
+            <path d="M214,61 L256,61" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr3)"/>
+            <path d="M450,61 L492,61" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr3)"/>
+            <path d="M686,61 L728,61" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr3)"/>
+            <path d="M480,196 L536,196" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr3)"/>
+            <path d="M815,94 L815,196 L784,196" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr3)"/>
+          </svg>
+          <p class="diagram-caption">Optimistic concurrency uses <code>baseRev</code> (SHA-1 of map YAML). When an agent and human edit disjoint nodes on the same map, <code>tryRebase()</code> merges cleanly; if they touch the same node, the viewer gets a 409 and reloads safely.</p>
+        </div>
+
+        <!-- Diagram 4: Layout Pipeline -->
+        <div class="diagram-panel" id="diag-layout">
+          <svg viewBox="0 0 920 270" width="920" height="270" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+            <defs>
+              <marker id="arr4" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="var(--svg-stroke)"/></marker>
+            </defs>
+            <rect x="18" y="34" width="156" height="64" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="96" y="60" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">1. Measure &amp; Groups</text>
+            <text x="96" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">measureNodeBox() +</text>
+            <text x="96" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">layoutGroupInternal()</text>
+
+            <rect x="200" y="34" width="156" height="64" rx="7" fill="var(--svg-node-alt)" stroke="var(--accent)" stroke-width="1.4"/>
+            <text x="278" y="60" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">2. Super-Graph Rank</text>
+            <text x="278" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">rankNodes() breaks cycles</text>
+            <text x="278" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">+ dummy channel nodes</text>
+
+            <rect x="382" y="34" width="156" height="64" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="460" y="60" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">3. Layer Ordering</text>
+            <text x="460" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">4-sweep barycenter +</text>
+            <text x="460" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">adjacent-swap passes</text>
+
+            <rect x="564" y="34" width="156" height="64" rx="7" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <text x="642" y="60" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">4. Fold &amp; Place</text>
+            <text x="642" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">folds &gt;2.2:1 aspect,</text>
+            <text x="642" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">mirror for left/up</text>
+
+            <rect x="746" y="34" width="156" height="64" rx="7" fill="var(--svg-node-warn)" stroke="var(--warn)" stroke-width="1.4"/>
+            <text x="824" y="60" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">5. Pinned Guard</text>
+            <text x="824" y="78" text-anchor="middle" font-size="10.5" fill="var(--muted)">resolvePinnedCollisions()</text>
+            <text x="824" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)">1D shift + group resize</text>
+
+            <rect x="200" y="158" width="230" height="66" rx="7" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.4"/>
+            <text x="315" y="184" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">6. Ports &amp; A* Edge Router</text>
+            <text x="315" y="202" text-anchor="middle" font-size="10.5" fill="var(--muted)">routeAllEdges(): 14px port pitch,</text>
+            <text x="315" y="216" text-anchor="middle" font-size="10.5" fill="var(--muted)">Z/L fast paths, then aStarGrid()</text>
+
+            <rect x="490" y="158" width="230" height="66" rx="7" fill="var(--svg-node-data)" stroke="var(--ok)" stroke-width="1.4"/>
+            <text x="605" y="184" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">7. Collision-Free Labels</text>
+            <text x="605" y="202" text-anchor="middle" font-size="10.5" fill="var(--muted)">placeEdgeLabel(): tests nodes,</text>
+            <text x="605" y="216" text-anchor="middle" font-size="10.5" fill="var(--muted)">headers &amp; labels; truncates if full</text>
+
+            <path d="M174,66 L196,66" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr4)"/>
+            <path d="M356,66 L378,66" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr4)"/>
+            <path d="M538,66 L560,66" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr4)"/>
+            <path d="M720,66 L742,66" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr4)"/>
+            <path d="M824,98 L824,128 L315,128 L315,154" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr4)"/>
+            <path d="M430,191 L486,191" fill="none" stroke="var(--svg-stroke)" stroke-width="1.5" marker-end="url(#arr4)"/>
+          </svg>
+          <p class="diagram-caption">Group boundaries are sized bottom-up first and collapsed into super-nodes before global ranking, guaranteeing groups never overlap non-member nodes.</p>
+        </div>
+      </section>
+
+      <!-- SECTION 4: COMPONENT-BY-COMPONENT DEEP DIVE -->
+      <section class="section" id="deep-dive">
+        <div class="section-head">
+          <h2>Component-by-Component Deep Dive</h2>
+        </div>
+        <div class="filter-bar">
+          <button type="button" class="pill active" data-layer="all">All layers</button>
+          <button type="button" class="pill" data-layer="core">Core</button>
+          <button type="button" class="pill" data-layer="agent">Agent Kit</button>
+          <button type="button" class="pill" data-layer="cli">CLI</button>
+          <button type="button" class="pill" data-layer="server">Server</button>
+          <button type="button" class="pill" data-layer="viewer">Viewer</button>
+          <button type="button" class="pill" data-layer="tests">Tests</button>
+          <span class="match-status" id="matchStatus">Showing all modules</span>
+        </div>
+
+        <div id="componentsRoot"></div>
+      </section>
+
+      <!-- SECTION 5: RULES & OPS REFERENCE -->
+      <section class="section" id="rules-ops">
+        <div class="section-head">
+          <h2>Validation Rules &amp; Patch Ops Reference</h2>
+        </div>
+        <p>The validator in <code>src/core/validate.ts</code>, <code>src/core/maps.ts</code>, and <code>src/core/validate.ts</code> (async layout checks) enforces structural correctness, evidence grounding, and diagram readability.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Code</th><th>Severity</th><th>Trigger</th><th>Where Checked</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>E001</code></td><td>Error</td><td>YAML syntax / duplicate key / unreadable file</td><td><code>maps.ts:parseMapContent</code></td></tr>
+              <tr><td><code>E002</code></td><td>Error</td><td>Zod strict schema mismatch or unknown field</td><td><code>maps.ts:zodIssuesToIssues</code></td></tr>
+              <tr><td><code>E003</code></td><td>Error</td><td>Duplicate node, edge, group, or entity field ID</td><td><code>validate.ts</code></td></tr>
+              <tr><td><code>E004</code>–<code>E006</code></td><td>Error</td><td>Unknown edge endpoint (E004), unknown group (E005), non-kebab ID (E006)</td><td><code>validate.ts</code></td></tr>
+              <tr><td><code>E007</code>–<code>E008</code></td><td>Error</td><td>Missing <code>ref.path</code> file (E007) or missing <code>ref.symbol</code> in facts (E008)</td><td><code>validate.ts:validateGraph</code></td></tr>
+              <tr><td><code>E009</code></td><td>Error</td><td>Locked node modified or removed without unlocking</td><td><code>validate.ts</code> &amp; <code>ops.ts:assertLocks</code></td></tr>
+              <tr><td><code>E010</code>–<code>E012</code></td><td>Error</td><td>Bad Mermaid keyword (E010), broken note/map ref (E011), unknown phase (E012)</td><td><code>validate.ts</code></td></tr>
+              <tr><td><code>E013</code>–<code>E014</code></td><td>Error</td><td>Forbidden hand-written layout/evidence field (E013) or bad sidecar JSON (E014)</td><td><code>maps.ts</code> &amp; <code>validate.ts</code></td></tr>
+              <tr><td><code>E015</code>–<code>E018</code></td><td>Error</td><td>Hard node cap (E015), sequence/ERD ref error (E016), per-level cap (E017), edge/node ratio &gt; 2 (E018)</td><td><code>validate.ts</code></td></tr>
+              <tr><td><code>E-HARD-LAYOUT</code></td><td>Error</td><td>Node/group/label overlap, containment breach, or edge-node crossing (unpinned maps)</td><td><code>validate.ts:validateProjectAsync</code></td></tr>
+              <tr><td><code>W101</code>–<code>W116</code></td><td>Warning</td><td>Label/desc length (W101/W105), soft cap (W102), isolated node (W103), missing refs (W104), drift (W108), coverage &lt; target (W113)</td><td><code>validate.ts</code></td></tr>
+              <tr><td><code>W120</code>–<code>W127</code></td><td>Warning</td><td>Density rules: hub degree &gt; 5 (W120), crossings (W121), &gt;60% labelled edges (W122), &gt;4 groups (W123), depth &gt; 6 (W124), sequence-shaped graph (W125), &gt;50% cross-group edges (W126), span &gt; 2 ranks (W127)</td><td><code>validate.ts</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 6: SECURITY -->
+      <section class="section" id="security">
+        <div class="section-head">
+          <h2>Security &amp; Trust Boundaries</h2>
+        </div>
+        <div class="callout">
+          <strong>Threat model:</strong> VisuCode is a single-user local developer tool (<code>docs/SECURITY.md</code>). Its defenses protect against browser cross-origin attacks, DNS rebinding, path traversal, and accidental secret leakage into git-committed maps.
+        </div>
+        <ul>
+          <li><strong>Loopback + Host allowlist:</strong> <code>VibeMapServer</code> defaults to <code>127.0.0.1:4317</code> and rejects requests whose <code>Host</code> header is not in <code>allowedHosts()</code> (covering loopback + Vite dev port <code>4318</code>).</li>
+          <li><strong>Per-session token:</strong> Generated with <code>crypto.randomBytes(24).toString('base64url')</code>, compared via <code>crypto.timingSafeEqual</code> (<code>safeEqual</code>), injected into <code>index.html</code> as <code>window.__VIBEMAP__</code> and set as an <code>HttpOnly; SameSite=Strict</code> cookie.</li>
+          <li><strong>Origin checks:</strong> Browser-originated API and WebSocket upgrade requests must match <code>allowedHosts()</code>.</li>
+          <li><strong>Symlink-confined file reads:</strong> <code>resolveInsideReal()</code> resolves <code>fs.realpathSync.native</code> for both the project root and target/ancestor paths, blocking <code>..</code> and symlink escapes.</li>
+          <li><strong>Secret-file quarantine:</strong> <code>isSecretFile()</code> matches <code>.env*</code>, <code>*.pem</code>, <code>*.key</code>, SSH keys, and <code>*secret*</code>/<code>*credential*</code>. <code>scanner.ts</code> records only their path and <code>secret: true</code> (never reading contents), and <code>/api/code</code> returns HTTP <code>403 SECRET_FILE</code>.</li>
+        </ul>
+      </section>
+
+      <!-- SECTION 7: BETTER FILE STRUCTURE -->
+      <section class="section" id="better-structure">
+        <div class="section-head">
+          <h2>Better File Structure (Refactoring Blueprint)</h2>
+        </div>
+        <p>The current codebase has clean top-level layer separation (<code>core</code>, <code>server</code>, <code>cli</code>, <code>agent-kit</code>, <code>viewer</code>), but five files have grown large enough to mix distinct concerns: <code>src/core/layout.ts</code> (2,203 lines), <code>viewer/src/styles.css</code> (2,711 lines), <code>viewer/src/App.tsx</code> (1,459 lines), <code>src/server/server.ts</code> (1,309 lines), and <code>src/core/validate.ts</code> (886 lines).</p>
+
+        <div class="split-grid">
+          <div class="split-pane">
+            <h4>Current Concentration Points</h4>
+            <pre>src/core/
+  layout.ts         # 2,203 lines (graph + A* + labels + seq + erd)
+  validate.ts       #   886 lines (sync checks + density + async quality)
+  scanner.ts        #   689 lines (TS AST + Python + Prisma + cache)
+src/server/
+  server.ts         # 1,309 lines (auth + WS + watcher + all 25 routes)
+viewer/src/
+  App.tsx           # 1,459 lines (34 states + WS + shortcuts + diff + modals)
+  styles.css        # 2,711 lines (tokens + shell + canvas + all panels)</pre>
+          </div>
+          <div class="split-pane">
+            <h4>Recommended Target Structure</h4>
+            <pre>src/core/layout/
+  index.ts          # layoutMap(), layoutGraphMap() facade
+  rank.ts           # rankNodes(), orderLayersWithRefinement()
+  group-layout.ts   # layoutGroupInternal(), super-graph construction
+  router-astar.ts   # routeAllEdges(), aStarGrid(), MinHeap
+  label-placer.ts   # placeEdgeLabel()
+  sequence.ts       # layoutSequence()
+  erd.ts            # layoutErdMap()
+src/core/scanner/
+  index.ts, ts.ts, python.ts, prisma.ts, generic.ts
+src/server/
+  server.ts, auth.ts, watcher.ts, rebase.ts
+  routes/{maps,project,notes,phases,exports,code}.ts
+viewer/src/
+  hooks/{useLiveEvents,useShortcuts,useLayoutPersistence,useMapDiff}.ts
+  styles/{tokens,shell,canvas,panels,modals}.css</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 8: FUTURE SCOPE OF IMPROVEMENT -->
+      <section class="section" id="future-scope">
+        <div class="section-head">
+          <h2>Future Scope of Improvement</h2>
+        </div>
+        <p>Grounded directly in <code>REMAINING.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/layout/DECISION-elk.md</code>, and direct inspection of the current source.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Category</th><th>Current Gap</th><th>Concrete Improvement</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Packaging &amp; Distribution</strong></td>
+                <td><code>vibemap</code> is taken on npm; <code>package.json</code> is <code>private: true</code>; <code>files</code> ships sourcemaps; tested primarily on Windows.</td>
+                <td>Publish under an npm scope (e.g., <code>@visucode/cli</code>), strip sourcemaps from release tarballs, and validate Unix shell quoting in <code>installClaudeHooks</code>/<code>installGitHooks</code> on macOS/Linux CI.</td>
+              </tr>
+              <tr>
+                <td><strong>Hook Startup Latency</strong></td>
+                <td><code>hook post-edit</code> runs in ~120 ms (above the 100 ms target) due to Node process cold-start.</td>
+                <td>Communicate with a running background socket/named pipe when <code>server.json</code> is present, or ship a lightweight native wrapper for hook appends.</td>
+              </tr>
+              <tr>
+                <td><strong>Viewer UX &amp; Responsiveness</strong></td>
+                <td><code>viewport</code> in <code>.layout.json</code> is not persisted on pan/zoom; no undo/redo UI; edge delete requires clicking thin labels; <code>&le;780px</code> hides sidebar &amp; tabs with no drawer.</td>
+                <td>Save viewport debounced into sidecar; wire journal snapshots into an Undo/Redo stack; add edge selection in Inspector; expose a mobile navigation drawer and bottom-sheet inspector.</td>
+              </tr>
+              <tr>
+                <td><strong>Rendering &amp; Exports</strong></td>
+                <td><code>png</code> export returns 501 stub; Mermaid maps render as raw monospace text; static HTML export doesn't link timeline points.</td>
+                <td>Add optional lazy Mermaid SVG renderer in the viewer, client-side SVG-to-Canvas PNG export (avoiding Playwright runtime requirement), and per-map history links in <code>static-export.ts</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Scanner Breadth</strong></td>
+                <td>Symbol verification covers TS/JS, Python, and Prisma only; Go/Rust/Java only scan imports.</td>
+                <td>Add tree-sitter or regex symbol extraction for Go, Rust, and Java so <code>E008</code> and evidence verification cover polyglot monorepos.</td>
+              </tr>
+              <tr>
+                <td><strong>Layout &amp; Scale</strong></td>
+                <td>Canvas renders all SVG elements unvirtualized; ELK 0.12 compound crashes leave <code>elkEngine</code> experimental.</td>
+                <td>Add viewport culling for large maps (&gt;100 elements), upgrade <code>elkjs</code> when compound bugs resolve, and store layout stability golden metrics.</td>
+              </tr>
+              <tr>
+                <td><strong>Validation &amp; Repair</strong></td>
+                <td><code>check --fix</code> only prunes deleted nodes from layout sidecars; <code>migrate</code> only stamps <code>schema: 1</code>.</td>
+                <td>Add interactive/safe repair for moved files (<code>git log --follow</code> rename suggestions), stale lock cleanup, and schema v1&rarr;v2 migrator hooks.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Theme Toggle (Light by default, persisted in localStorage)
+    // =========================================================================
+    (function initTheme() {
+      const key = 'visucode-guide:theme';
+      const saved = localStorage.getItem(key);
+      const initial = saved === 'dark' || saved === 'light' ? saved : 'light';
+      const apply = (mode) => {
+        document.documentElement.setAttribute('data-theme', mode);
+        const label = document.getElementById('themeLabel');
+        const icon = document.getElementById('themeIcon');
+        if (label) label.textContent = mode === 'dark' ? 'Light' : 'Dark';
+        if (icon) {
+          icon.innerHTML = mode === 'dark'
+            ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>'
+            : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>';
+        }
+      };
+      apply(initial);
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        localStorage.setItem(key, next);
+        apply(next);
+      });
+    })();
+
+    // =========================================================================
+    // 2. Repository File Tree Data & Renderer
+    // =========================================================================
+    const TREE_DATA = [
+      {
+        name: 'src/core/ (Domain, Layout, Scanner, Validation — 38 files)',
+        children: [
+          { name: 'src/core/types.ts', desc: 'Browser-safe TypeScript interfaces for maps, config, theme, layout, facts, evidence, and 17 PatchOps.' },
+          { name: 'src/core/schema.ts', desc: 'Strict Zod validation schemas for Graph, Sequence, ERD, Mermaid maps, config, theme, layout, and ops.' },
+          { name: 'src/core/defaults.ts', desc: 'Default ProjectConfig, Theme, and commented YAML templates written during vibemap init.' },
+          { name: 'src/core/version.ts', desc: 'Exports VERSION ("0.1.0") and PRODUCT ("VisuCode").' },
+          { name: 'src/core/paths.ts', desc: 'POSIX path normalization, symlink-safe resolveInsideReal(), secret file matcher, and glob matcher.' },
+          { name: 'src/core/yaml.ts', desc: 'YAML Document parser with LineCounter, forceBlockStyle() for clean git diffs, atomic temp+fsync+rename writes, and canonicalJson.' },
+          { name: 'src/core/project.ts', desc: 'Loads Project root, merges config/theme defaults, reads/writes phases.yaml, locks.json, layout sidecars, and git metadata.' },
+          { name: 'src/core/maps.ts', desc: 'Parses .vmap.yaml files, detects forbidden tool-owned fields (E013), translates Zod errors with line numbers.' },
+          { name: 'src/core/git.ts', desc: 'Computes monorepo gitPrefix() so nested projects map accurately to git log and git show.' },
+          { name: 'src/core/scanner.ts', desc: 'Incremental codebase indexer using TypeScript AST, Python regex, and Prisma parsing; skips secret file contents.' },
+          { name: 'src/core/evidence.ts', desc: 'Resolves node refs against scanner facts into verified, declared, stale, or planned status and builds coverage stats.' },
+          { name: 'src/core/validate.ts', desc: 'Runs full project validation (E001–E018, W101–W127) plus async layoutQuality() checks with hash caching.' },
+          { name: 'src/core/drift.ts', desc: 'Detects changed git files or pending hook edits against mapped code refs and flags broken references.' },
+          { name: 'src/core/suggest.ts', desc: 'Computes file coverage and prioritizes unmapped routes, models, entrypoints, env vars, and unverified nodes.' },
+          { name: 'src/core/context.ts', desc: 'Builds token-budgeted text digests for AI agents filtered by area or map ID, including locks and pending drift.' },
+          { name: 'src/core/ops.ts', desc: 'Applies 17 atomic patch ops to YAML AST documents, cascades renames/deletes, and enforces locks.' },
+          { name: 'src/core/locks.ts', desc: 'Computes semantic nodeLockHash() (ignoring layout) and reads/writes human ownership locks.' },
+          { name: 'src/core/writer.ts', desc: 'Wraps applyOpsToContent() with baseRev conflict checks, atomic disk write, journal recording, and auto-lock updates.' },
+          { name: 'src/core/journal.ts', desc: 'Stores local timestamped map snapshots in .vibemap/.cache/journal/ and prunes beyond journalMaxEntries.' },
+          { name: 'src/core/change-delta.ts', desc: 'Tracks per-map baseline revisions in .cache/change-baseline.json and computes semantic node/edge deltas.' },
+          { name: 'src/core/changes.ts', desc: 'Creates, parses, and git-seals Markdown change entries in .vibemap/changes/.' },
+          { name: 'src/core/history.ts', desc: 'Merges local journal entries with git log --follow commits and resolves map content at any historical rev.' },
+          { name: 'src/core/diff.ts', desc: 'Compares two VibeMap versions by stable IDs, computes modified fields, and detects possible renames.' },
+          { name: 'src/core/create-map.ts', desc: 'Generates valid Graph, Sequence, ERD, or Mermaid map skeletons and seeds journal + baseline.' },
+          { name: 'src/core/theme.ts', desc: 'Text width estimation, word wrapping, node shape mapping, and kind-to-color helpers.' },
+          { name: 'src/core/label-box.ts', desc: 'Computes exact edge label bounding boxes (with halo padding) shared between placement and quality checks.' },
+          { name: 'src/core/geometry.ts', desc: 'Converts orthogonal polylines into SVG paths with rounded quadratic corners.' },
+          { name: 'src/core/layout.ts', desc: 'Default custom layout engine: bottom-up groups, super-graph ranking, dummy channels, A* routing, Sequence & ERD.' },
+          { name: 'src/core/layout-engine.ts', desc: 'Async engine dispatcher that keeps legacy default and lazy-loads elkjs only when requested.' },
+          { name: 'src/core/layout-elk.ts', desc: 'Opt-in ELK layout adapter with compound dummy-edge workarounds and flat fallback.' },
+          { name: 'src/core/layout-quality.ts', desc: 'Evaluates 14 geometry invariants (overlaps, containment, crossings, port pitch, label collisions).' },
+          { name: 'src/core/inspect.ts', desc: 'Produces human/agent text and JSON geometry diagnostics combining layout output and layoutQuality().' },
+          { name: 'src/core/render.ts', desc: 'Exports maps to standalone SVG, Mermaid syntax, Markdown tables, and Excalidraw v2 JSON.' },
+          { name: 'src/core/static-export.ts', desc: 'Generates a zero-server static HTML site with SVG diagrams, data.json, changes, phases, and coverage.' },
+          { name: 'src/core/schema-export.ts', desc: 'Generates draft-07 JSON Schema bundle via zod-to-json-schema and human-readable schema Markdown.' },
+          { name: 'src/core/init.ts', desc: 'Initializes .vibemap/, detects coding agents, writes config/theme/guide/hooks, and runs initial scan.' },
+          { name: 'src/core/bootstrap.ts', desc: 'Generates .vibemap/BOOTSTRAP_PROMPT.md seeded with scanner routes, models, entrypoints, and env names.' },
+          { name: 'src/core/notes.ts', desc: 'Parses .vibemap/notes/*.md frontmatter, enforces path confinement, and extracts [[map#node]] wiki links.' },
+          { name: 'src/core/phases.ts', desc: 'Manages roadmap phases (add, start, done with git/journal snapshot) and counts built vs planned nodes.' },
+          { name: 'src/core/pr-summary.ts', desc: 'Builds Markdown PR summaries comparing changed maps against a base branch with embedded Mermaid diffs.' },
+          { name: 'src/core/doctor.ts', desc: 'Runs environment/config/cache/agent health diagnostics and simple schema: 1 migration.' },
+          { name: 'src/core/eject.ts', desc: 'Removes managed agent rule blocks, Claude hooks, and git hooks (with optional --purge).' }
+        ]
+      },
+      {
+        name: 'src/agent-kit/ & src/cli/ & src/server/ (7 files)',
+        children: [
+          { name: 'src/agent-kit/guide.ts', desc: 'Renders .vibemap/AGENT_GUIDE.md customized with the project limits and tracking mode.' },
+          { name: 'src/agent-kit/rules.ts', desc: 'Idempotently inserts/strips <!-- vibemap:start --> blocks across 8 agents and installs Claude/git hooks.' },
+          { name: 'src/agent-kit/mcp.ts', desc: 'JSON-RPC 2.0 MCP stdio server exposing 8 vibemap_* tools and vibemap://maps/* resources.' },
+          { name: 'src/cli/cli.ts', desc: 'Fast-path CLI entry that handles hook post-edit with built-in fs/path before lazy-loading main.ts.' },
+          { name: 'src/cli/io.ts', desc: 'Exit code constants, ANSI terminal helpers, browser launcher, and typed CliError handler.' },
+          { name: 'src/cli/main.ts', desc: 'Full Commander.js CLI registering 20+ commands (init, view, check, scan, patch, change, mcp, etc.).' },
+          { name: 'src/server/server.ts', desc: 'Loopback HTTP + WebSocket server with token/Host/Origin security, Chokidar watcher, rebase, and REST API.' }
+        ]
+      },
+      {
+        name: 'viewer/ (React 19 + Vite Local UI — 17 files)',
+        children: [
+          { name: 'viewer/index.html', desc: 'SPA HTML shell with inline SVG favicon and color-scheme metadata.' },
+          { name: 'viewer/vite.config.ts', desc: 'Vite build to dist/web, @core alias to ../src/core, and dev proxy (:4318 -> :4317).' },
+          { name: 'viewer/src/main.tsx', desc: 'Mounts <Root />, persists light/dark mode in localStorage, wraps App in Astryx <Theme>.' },
+          { name: 'viewer/src/theme.ts', desc: 'Defines vibemapTheme extending Astryx neutralTheme with light/dark token pairs.' },
+          { name: 'viewer/src/styles.css', desc: 'Design tokens (--bg, --panel, --cnv-*), 3-pane grid shell, responsive breakpoints, and component CSS.' },
+          { name: 'viewer/src/api.ts', desc: 'Typed REST fetch client injecting x-vibemap-token and WebSocket client with exponential backoff.' },
+          { name: 'viewer/src/util.ts', desc: 'Date/time formatting, clipboard helper, path shortening, and Markdown body section parser.' },
+          { name: 'viewer/src/App.tsx', desc: 'Root state coordinator: live WS sync, keyboard shortcuts, edit/diff/walkthrough modes, and panels.' },
+          { name: 'viewer/src/canvas/palette.ts', desc: 'Maps node kinds and evidence states to CSS custom-property fill/stroke tokens.' },
+          { name: 'viewer/src/canvas/MapCanvas.tsx', desc: 'Interactive SVG renderer for Graph, Sequence, ERD, and Mermaid maps with pan, zoom, drag-to-pin, and diff ghosts.' },
+          { name: 'viewer/src/components/TopBar.tsx', desc: 'Top navigation bar: brand info, 6 section tabs, search, validation popover, WS status, view/edit toggle, export.' },
+          { name: 'viewer/src/components/Sidebar.tsx', desc: 'Folder-grouped map tree with filter input, error/warning badges, drift/stale dots, and coverage meter.' },
+          { name: 'viewer/src/components/Inspector.tsx', desc: 'Right-hand panel switching between Map summary, Node view (with code peek), and Node edit (auto-locking).' },
+          { name: 'viewer/src/components/Panels.tsx', desc: '7 full/bottom views: Changes, Timeline, Phases, Notes (with [[map#node]] links), Coverage, Problems, Activity.' },
+          { name: 'viewer/src/components/Modals.tsx', desc: '9 dialogs: NewMap, AddNode, Edge, Sticky, Settings, Shortcuts, Tour, Prompt, and Search CommandPalette.' },
+          { name: 'viewer/src/components/ui.tsx', desc: 'Shared primitives wrapping Astryx Dialog, Badge, ProgressBar, Spinner, EmptyState, and Toast.' },
+          { name: 'viewer/src/components/icons.tsx', desc: 'Zero-dependency 24x24 SVG icon registry (41 icons) plus the VisuCodeMark brand SVG.' }
+        ]
+      },
+      {
+        name: 'test/, fixtures/, docs/ & Root Configs',
+        children: [
+          { name: 'test/helpers.ts', desc: 'Creates isolated temp fixture projects and git repos for Vitest suites.' },
+          { name: 'test/*.test.ts (12 root suites)', desc: 'Unit & integration tests for ops, scanner, diff, geometry, layout, quality, server API/WS, validator, and snapshots.' },
+          { name: 'test/layout/*.test.ts (8 layout suites)', desc: 'Acceptance tests (200 fuzzed graphs), pinned nodes, sequence/ERD, theme, baseline, and Playwright screenshot tests.' },
+          { name: 'test/layout/maps/*.vmap.yaml (6 fixtures)', desc: 'Real architecture maps used as layout regression and quality benchmarks.' },
+          { name: 'fixtures/ts-web/', desc: 'Complete runnable TypeScript/Express/Prisma sample app with pre-built .vibemap/ maps, notes, and changes.' },
+          { name: 'docs/FORMAT.md & SECURITY.md & FRONTEND.md', desc: 'File format specification, security model, frontend analysis, and layout engine decision records.' },
+          { name: 'package.json / tsconfig.json / tsup.config.ts / vitest.config.ts', desc: 'Build scripts (Vite + tsup), TypeScript @core/@server/@agent path aliases, and Vitest config.' }
+        ]
+      }
+    ];
+
+    const treeContainer = document.getElementById('treeContainer');
+    let totalFilesCount = 0;
+    TREE_DATA.forEach(folder => { totalFilesCount += folder.children.length; });
+    document.getElementById('treeCount').textContent = `${totalFilesCount} entries`;
+
+    function renderTree(filter = '') {
+      const q = filter.trim().toLowerCase();
+      treeContainer.innerHTML = '';
+      TREE_DATA.forEach((folder, idx) => {
+        const matches = folder.children.filter(f =>
+          !q || f.name.toLowerCase().includes(q) || f.desc.toLowerCase().includes(q)
+        );
+        if (q && matches.length === 0) return;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'tree-folder' + (!q && idx > 0 ? '' : '');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tree-folder-btn';
+        btn.innerHTML = `<span class="tree-chevron"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span><span>${folder.name}</span>`;
+        btn.addEventListener('click', () => wrap.classList.toggle('collapsed'));
+        wrap.appendChild(btn);
+
+        const list = document.createElement('div');
+        list.className = 'tree-children';
+        matches.forEach(file => {
+          const row = document.createElement('div');
+          row.className = 'tree-file';
+          row.innerHTML = `<span class="tree-file-name">${escapeHtml(file.name)}</span><span class="tree-file-desc">${escapeHtml(file.desc)}</span>`;
+          list.appendChild(row);
+        });
+        wrap.appendChild(list);
+        treeContainer.appendChild(wrap);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    renderTree();
+    document.getElementById('treeFilter').addEventListener('input', (e) => renderTree(e.target.value));
+    document.getElementById('treeExpandAll').addEventListener('click', () => {
+      treeContainer.querySelectorAll('.tree-folder').forEach(el => el.classList.remove('collapsed'));
+    });
+    document.getElementById('treeCollapseAll').addEventListener('click', () => {
+      treeContainer.querySelectorAll('.tree-folder').forEach(el => el.classList.add('collapsed'));
+    });
+
+    // =========================================================================
+    // 3. Diagram Tabs
+    // =========================================================================
+    document.querySelectorAll('.diagram-tabs .tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.diagram-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.diagram-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('diag-' + btn.dataset.diagram).classList.add('active');
+      });
+    });
+
+    // =========================================================================
+    // 4. Component-by-Component Deep Dive Data
+    // =========================================================================
+    const COMPONENT_GROUPS = [
+      {
+        id: 'grp-foundation',
+        title: '1. Core Contracts, Paths & YAML IO',
+        layer: 'core',
+        items: [
+          {
+            path: 'src/core/types.ts',
+            badge: 'core',
+            exports: 'VibeMap, VibeNode, VibeEdge, ProjectConfig, Theme, PatchOp, Facts, LayoutResult',
+            what: 'Defines every domain data structure shared across the CLI, server, scanner, layout engine, and browser viewer. Keeping it purely types and small constants allows the Vite frontend to import it without Node polyfills.',
+            connects: 'Imported by virtually every file in src/ and viewer/src/.',
+            fileHeader: 'src/core/types.ts (lines 198–217 & 680–697)',
+            code: `export type VibeMap = GraphMap | SequenceMap | ErdMap | MermaidMap;
+
+export interface NodeEvidence {
+  status: EvidenceStatus; // 'verified' | 'declared' | 'stale' | 'planned'
+  refs: RefEvidence[];
+  /** True when there is at least one ref but none of them resolve. */
+  stale: boolean;
+}
+
+export type PatchOp =
+  | { op: 'add_node'; node: Partial<VibeNode> & { label: string } }
+  | { op: 'update_node'; id: string; set: Partial<VibeNode> }
+  | { op: 'remove_node'; id: string }
+  | { op: 'rename_node'; id: string; to: string }
+  | { op: 'add_edge'; edge: Partial<VibeEdge> & { from: string; to: string } }
+  | { op: 'set_meta'; set: Partial<MapBase> }
+  | { op: 'set_walkthrough'; steps: WalkthroughStep[] }
+  | { op: 'add_step'; step: SequenceStep }
+  | { op: 'add_entity'; entity: Partial<ErdEntity> & { label: string } }
+  | { op: 'add_field'; entity: string; field: ErdField }
+  | { op: 'add_relation'; relation: ErdRelation }
+  | { op: 'set_source'; source: string };`,
+            callouts: [
+              '<strong>Discriminated union:</strong> <code>VibeMap</code> switches cleanly on <code>type</code> across validators, layout, and rendering.',
+              '<strong>17 PatchOps:</strong> Covers Graph, Sequence, ERD, and Mermaid mutations in one typed contract.'
+            ]
+          },
+          {
+            path: 'src/core/schema.ts',
+            badge: 'core',
+            exports: 'MapSchema, ConfigSchema, ThemeSchema, LayoutSidecarSchema, PatchOpSchema, OpsFileSchema',
+            what: 'Enforces strict Zod validation on all YAML and JSON files so unknown keys, non-kebab IDs, or path escapes fail immediately instead of corrupting maps.',
+            connects: 'Used by maps.ts, project.ts, ops.ts, changes.ts, notes.ts, and schema-export.ts.',
+            fileHeader: 'src/core/schema.ts (lines 24–54 & 353–364)',
+            code: `const relPath = z
+  .string()
+  .min(1)
+  .refine((p) => !p.startsWith('/') && !/^[a-zA-Z]:/.test(p) && !p.split('/').includes('..'), 'Path must be repo-relative');
+
+export const NodeSchema = z
+  .object({
+    id: IdSchema,
+    label: z.string().min(1),
+    kind: z.enum(NODE_KINDS),
+    group: IdSchema.optional(),
+    status: z.enum(NODE_STATUSES).optional(),
+    refs: z.array(CodeRefSchema).optional(),
+    drill: MapIdSchema.optional(),
+  })
+  .strict();
+
+// ThemeSchema backward-compat transform for deprecated 'gap':
+  .transform((val) => {
+    const hasGap = val.gap !== undefined;
+    const nodeSep = val.nodeSep ?? (hasGap ? val.gap! : 56);
+    const rankSep = val.rankSep ?? (hasGap ? val.gap! * 2 : 120);
+    return { ...val, gap: val.gap ?? nodeSep, nodeSep, rankSep };
+  });`,
+            callouts: [
+              '<strong><code>.strict()</code> everywhere:</strong> Typos like <code>labels:</code> or forbidden keys like <code>x:</code> are rejected at parse time.',
+              '<strong>Backward compatibility:</strong> <code>ThemeSchema</code> maps legacy <code>gap</code> into <code>nodeSep</code> and <code>rankSep</code>.'
+            ]
+          },
+          {
+            path: 'src/core/paths.ts',
+            badge: 'core',
+            exports: 'toPosix, assertSafeRelPath, resolveInsideReal, listMapIds, isSecretFile, pathInScope',
+            what: 'Normalizes Windows backslashes into POSIX forward slashes, confines all path resolutions inside the project root (including following symlinks), and classifies secret files and source languages.',
+            connects: 'Called by scanner.ts, evidence.ts, server.ts, notes.ts, and project.ts.',
+            fileHeader: 'src/core/paths.ts (lines 41–61 & 165–173)',
+            code: `export function resolveInsideReal(root: string, rel: string): string {
+  const abs = resolveInside(root, rel);
+  const rootReal = fs.existsSync(root) ? fs.realpathSync.native(root) : path.resolve(root);
+  if (fs.existsSync(abs)) {
+    const real = fs.realpathSync.native(abs);
+    const relative = path.relative(rootReal, real);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error(\`Path escapes project root through a symlink: \${rel}\`);
+    }
+    return real;
+  }
+  let parent = path.dirname(abs);
+  while (!fs.existsSync(parent) && parent !== path.dirname(parent)) parent = path.dirname(parent);
+  const realParent = fs.realpathSync.native(parent);
+  const relative = path.relative(rootReal, realParent);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error(\`Path escapes project root through a symlink: \${rel}\`);
+  }
+  return abs;
+}`,
+            callouts: [
+              '<strong>Symlink safety:</strong> Walks up to the nearest existing ancestor even for missing files so symlinked folders cannot escape <code>root</code>.'
+            ]
+          },
+          {
+            path: 'src/core/yaml.ts',
+            badge: 'core',
+            exports: 'parseYamlText, lineForPath, forceBlockStyle, writeFileAtomic, canonicalJson, sha1',
+            what: 'Wraps the <code>yaml</code> package to keep a <code>LineCounter</code> for exact error line numbers, forces block-style collections for clean git diffs, and writes files atomically via temp-file + <code>fsync</code> + rename.',
+            connects: 'Foundation for maps.ts, ops.ts, writer.ts, project.ts, and locks.ts.',
+            fileHeader: 'src/core/yaml.ts (lines 157–204)',
+            code: `export function forceBlockStyle(doc: Document): void {
+  const visit = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    const collection = node as { flow?: boolean; items?: unknown[] };
+    if ('flow' in collection && (isYamlMap(node) || isYamlSeq(node))) {
+      // Empty collections stay as [] / {}; non-empty ones are block style for diffs.
+      collection.flow = (collection.items?.length ?? 0) === 0;
+    }
+    if (isYamlMap(node)) for (const pair of node.items) { visit(pair.key); visit(pair.value); }
+    else if (isYamlSeq(node)) for (const item of node.items) visit(item);
+  };
+  visit(doc.contents);
+}
+
+export async function writeFileAtomic(file: string, content: string): Promise<void> {
+  const dir = path.dirname(file);
+  await fsp.mkdir(dir, { recursive: true });
+  const tmp = path.join(dir, \`.\${path.basename(file)}.\${process.pid}.\${crypto.randomBytes(6).toString('hex')}.tmp\`);
+  const handle = await fsp.open(tmp, 'w');
+  try {
+    await handle.writeFile(content.replace(/\\r\\n/g, '\\n'), 'utf8');
+    await handle.sync();
+  } finally { await handle.close(); }
+  await fsp.rename(tmp, file);
+}`,
+            callouts: [
+              '<strong>Diff hygiene:</strong> Without <code>forceBlockStyle</code>, appending to an empty <code>nodes: []</code> would serialize the whole array on one line.',
+              '<strong>LF normalization:</strong> Even on Windows, written files normalize CRLF to LF.'
+            ]
+          },
+          {
+            path: 'src/core/defaults.ts',
+            badge: 'core',
+            exports: 'defaultConfig, defaultTheme, DEFAULT_CONFIG_YAML, DEFAULT_THEME_YAML',
+            what: 'Provides the typed default configuration objects and commented YAML starter templates written to <code>.vibemap/config.yaml</code> and <code>theme.yaml</code> during initialization.',
+            connects: 'Imported by <code>schema.ts</code>, <code>project.ts</code>, <code>init.ts</code>, and <code>layout-quality.ts</code>.',
+            fileHeader: 'src/core/defaults.ts (lines 29–46)',
+            code: `    limits: {
+      softMaxNodes: 15,
+      hardMaxNodes: 30,
+      maxLabelChars: 24,
+      maxDescriptionChars: 200,
+      nodeCaps: {
+        overview: { soft: 9, hard: 12 },
+        feature: { soft: 10, hard: 16 },
+        detail: { soft: 16, hard: 20 },
+      },
+      maxEdgeRatio: 2,
+      warnEdgeRatio: 1.5,
+      maxGroups: 4,
+      maxDegree: 5,
+      maxLabelledEdgesRatio: 0.6,
+      maxRankDepth: 6,
+    },`,
+            callouts: [
+              '<strong>Built-in complexity caps:</strong> Keeps overview maps readable (&le; 9 nodes soft) and rejects dense spaghetti maps (&gt; 2 edges/node).'
+            ]
+          },
+          {
+            path: 'src/core/version.ts',
+            badge: 'core',
+            exports: 'VERSION, PRODUCT',
+            what: 'Centralizes the package version string (<code>0.1.0</code>) and product display name (<code>VisuCode</code>) so CLI banners, server health responses, and generated guides stay in sync.',
+            connects: 'Imported by <code>cli/main.ts</code>, <code>server/server.ts</code>, and <code>agent-kit/mcp.ts</code>.',
+            fileHeader: 'src/core/version.ts (lines 1–2)',
+            code: `export const VERSION = '0.1.0';
+export const PRODUCT = 'VisuCode';`,
+            callouts: [
+              '<strong>Browser &amp; CLI safe:</strong> Avoids importing <code>package.json</code> at runtime inside bundled artifacts.'
+            ]
+          },
+          {
+            path: 'src/core/project.ts',
+            badge: 'core',
+            exports: 'loadProject, loadConfig, loadTheme, deepMerge, readPhases, readLocks, readLayout, gitInfo',
+            what: 'Loads a project from disk, deep-merges partial user configs with defaults, reads/writes auxiliary files (phases, locks, layout sidecars), and inspects git status.',
+            connects: 'Entry point for CLI commands, MCP tools, and VibeMapServer.',
+            fileHeader: 'src/core/project.ts (lines 87–105)',
+            code: `export function loadConfig(root: string): ProjectConfig {
+  const runName = path.basename(path.resolve(root)) || 'my-app';
+  const file = path.join(root, MAPS_DIR, 'config.yaml');
+  const fallback = defaultConfig(runName);
+  const text = readTextIfExists(file);
+  if (text === null) return fallback;
+  const raw = parseYamlFile<Record<string, unknown>>(file).data;
+  const merged = deepMerge(fallback, raw);
+  const parsed = ConfigSchema.safeParse(merged);
+  if (!parsed.success) {
+    throw new ProjectError(\`Invalid .vibemap/config.yaml:\\n\${formatZodError(parsed.error, file)}\`);
+  }
+  return parsed.data as ProjectConfig;
+}`,
+            callouts: [
+              '<strong>Graceful partial configs:</strong> Users can override a single setting in <code>config.yaml</code> because <code>deepMerge</code> fills in defaults first.'
+            ]
+          },
+          {
+            path: 'src/core/maps.ts',
+            badge: 'core',
+            exports: 'parseMapContent, loadMap, loadAllMaps, mapSummary, MapValidationError',
+            what: 'Parses <code>.vmap.yaml</code> files, checks for forbidden tool-owned fields (<code>E013</code>) before running Zod validation, and returns both parsed maps and per-file errors so one broken map never hides valid ones.',
+            connects: 'Called by validate.ts, server.ts, ops.ts, and context.ts.',
+            fileHeader: 'src/core/maps.ts (lines 43–58 & 142–167)',
+            code: `const FORBIDDEN_FIELDS = new Set([
+  'evidence', 'x', 'y', 'w', 'h', 'color', 'colour',
+  'fill', 'style', 'position', 'layout', 'seed', 'rev', 'elements',
+]);
+
+// Before MapSchema.safeParse, walk AST data to report E013 with exact line:
+for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+  if (FORBIDDEN_FIELDS.has(key)) {
+    const collections = new Set(['nodes', 'edges', 'participants', 'steps', 'entities', 'relations']);
+    const applies = logical.length === 0 || logical.some((part) => collections.has(String(part)));
+    if (applies) {
+      forbiddenIssues.push(
+        makeIssue('E013', 'error', file, \`Forbidden field "\${key}": layout, style and evidence fields are tool-computed.\`, lineAt(parsed, [...logical, key]))
+      );
+    }
+  }
+}`,
+            callouts: [
+              '<strong>Meaning vs rendering split:</strong> Explicitly blocks agents from writing coordinates or computed evidence into map YAML.'
+            ]
+          },
+          {
+            path: 'src/core/git.ts',
+            badge: 'core',
+            exports: 'gitPrefix, repoPath, projectPath, isGitRepo',
+            what: 'Memoizes <code>git rev-parse --show-prefix</code> so a VisuCode project inside a monorepo subdirectory translates correctly between project-relative paths and git-root-relative paths.',
+            connects: 'Used by history.ts, drift.ts, and pr-summary.ts.',
+            fileHeader: 'src/core/git.ts (lines 24–34)',
+            code: `export function repoPath(root: string, rel: string): string {
+  return \`\${gitPrefix(root)}\${rel.replace(/^\\/+/, '')}\`;
+}
+
+export function projectPath(root: string, rel: string): string {
+  const prefix = gitPrefix(root);
+  const clean = rel.replace(/^\\/+/, '');
+  return prefix && clean.startsWith(prefix) ? clean.slice(prefix.length) : clean;
+}`,
+            callouts: [
+              '<strong>Monorepo support:</strong> Tested in <code>scanner.test.ts</code> under a nested <code>apps/web</code> subdirectory.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-analysis',
+        title: '2. Scanner, Evidence, Validation & Context',
+        layer: 'core',
+        items: [
+          {
+            path: 'src/core/scanner.ts',
+            badge: 'core',
+            exports: 'scanProject, ensureFacts, loadFacts, findSymbol',
+            what: 'Indexes repo files incrementally (keyed on <code>mtimeMs</code> and <code>size</code>) into <code>.vibemap/.cache/facts.json</code>. Extracts imports, exports, symbols, HTTP routes, data models, dependencies, and env variable names without ever reading secret files.',
+            connects: 'Feeds evidence.ts, validate.ts, drift.ts, suggest.ts, bootstrap.ts, and context.ts.',
+            fileHeader: 'src/core/scanner.ts (lines 547–596)',
+            code: `if (candidate.secret) {
+  files.push({
+    path: candidate.rel, lang: candidate.lang, size: candidate.size,
+    hash: '', imports: [], exports: [], symbols: [],
+    mtimeMs: candidate.mtimeMs, secret: true,
+  });
+  skipped++;
+  continue;
+}
+const cached = prevByPath.get(candidate.rel);
+if (cached && !cached.secret && cached.mtimeMs === candidate.mtimeMs && cached.size === candidate.size) {
+  files.push(cached);
+  reusedCount++;
+  continue;
+}
+// Uses ts.createSourceFile() for TS/JS, regex/indent stack for Python, block parser for Prisma`,
+            callouts: [
+              '<strong>Zero-secret guarantee:</strong> Secret files are detected by name before <code>fs.readFileSync</code> is ever called.',
+              '<strong>Route detection:</strong> Recognizes Express/Fastify/Hono calls, NestJS <code>@Controller</code>/<code>@Get</code> decorators, Next.js App/Pages routes, FastAPI, Flask, and Django <code>urls.py</code>.'
+            ]
+          },
+          {
+            path: 'src/core/evidence.ts',
+            badge: 'core',
+            exports: 'REF_REQUIRED_KINDS, resolveEvidence, evidenceStats, coverageReport',
+            what: 'Verifies every node’s <code>refs</code> against disk and scanner facts, assigning <code>verified</code>, <code>declared</code>, <code>stale</code>, or <code>planned</code>, and computes directory-level file coverage.',
+            connects: 'Called by validate.ts, suggest.ts, render.ts, static-export.ts, and server.ts.',
+            fileHeader: 'src/core/evidence.ts (lines 41–50 & 89–114)',
+            code: `function statusForNode(refs, planned: boolean, evidence: RefEvidence[]): NodeEvidence {
+  if (planned) return { status: 'planned', refs: evidence, stale: false };
+  if (refs.length === 0) return { status: 'declared', refs: [], stale: false };
+  const stale = evidence.some((e) => e.status === 'stale');
+  return { status: stale ? 'stale' : 'verified', refs: evidence, stale };
+}
+// If facts.json is missing, resolveEvidence() refuses to claim 'verified' and marks 'declared'.`,
+            callouts: [
+              '<strong>Conservative verification:</strong> If <code>symbol</code> is missing or <code>lines[1] &gt; file.lines</code>, the whole node drops to <code>stale</code>.'
+            ]
+          },
+          {
+            path: 'src/core/validate.ts',
+            badge: 'core',
+            exports: 'validateProject, validateProjectAsync, checkProject, formatReport, levenshtein',
+            what: 'The central quality gate: validates map structure, refs, symbols, locks, notes, changes, phases, density heuristics (<code>W120–W127</code>), and caches async layout-quality checks in <code>.cache/layout-quality/</code>.',
+            connects: 'Runs in <code>vibemap check</code>, <code>hook stop</code>, <code>hook pre-commit</code>, MCP, and <code>VibeMapServer</code>.',
+            fileHeader: 'src/core/validate.ts (lines 149–196)',
+            code: `// Determine if map has pinned nodes (downgrade hard layout errors -> warning).
+const sidecar = readLayout(project, mapItem.id);
+const hasPinned = sidecar && Object.values(sidecar.nodes).some((n) => n.pinned);
+
+if (violations.length > 0) {
+  if (hasPinned) {
+    for (const [name, v] of violations) {
+      const warnCode = name.includes('group') ? 'W-PINNED-GROUP' : 'W-PINNED-ROUTE';
+      report.warnings.push(issue('warning', warnCode, file, \`Pinned map: \${name}=\${v}...\`));
+    }
+  } else {
+    report.errors.push(issue('error', 'E-HARD-LAYOUT', file, \`Layout has hard violations: \${detail}.\`));
+    report.ok = false;
+  }
+}`,
+            callouts: [
+              '<strong>Content-hash cache:</strong> <code>validateProjectAsync</code> hashes the parsed map JSON so unchanged maps skip re-running layout checks.',
+              '<strong>Human pin tolerance:</strong> If a user manually pinned nodes into an overlap, hard layout errors downgrade to warnings rather than blocking commits.'
+            ]
+          },
+          {
+            path: 'src/core/drift.ts',
+            badge: 'core',
+            exports: 'computeDrift, recordPendingEdit, changedFiles, pendingDriftWarnings, driftSummary',
+            what: 'Compares changed files (from git status/diff or <code>.cache/pending.json</code>) against all map <code>refs</code> to report direct map drift, unmapped changed files, and removed files.',
+            connects: 'Used by <code>vibemap drift</code>, <code>hook stop</code>, <code>validate.ts</code> (W108), and <code>server.ts</code>.',
+            fileHeader: 'src/core/drift.ts (lines 133–146)',
+            code: `// A map editing its own YAML counts as the map being updated.
+for (const [mapId, files] of directMap) {
+  const mapFile = \`.vibemap/maps/\${mapId}.vmap.yaml\`;
+  if (changedSet.has(mapFile)) directMap.delete(mapId);
+  else directMap.set(mapId, [...new Set(files)].sort());
+}`,
+            callouts: [
+              '<strong>Self-clearing drift:</strong> Once the map’s own <code>.vmap.yaml</code> is also modified in the working tree, its direct drift clears automatically.'
+            ]
+          },
+          {
+            path: 'src/core/suggest.ts',
+            badge: 'core',
+            exports: 'computeCoverage, computeSuggestions, mapRefs',
+            what: 'Computes code coverage percentage and emits prioritized suggestions (routes=10, entrypoints=9, models=8, unverified=6, env=5, unmapped=3) paired with copy-ready agent prompts.',
+            connects: 'Powers <code>vibemap suggest</code>, MCP <code>vibemap_suggest</code>, and the viewer Coverage tab.',
+            fileHeader: 'src/core/suggest.ts (lines 42–72)',
+            code: `for (const route of facts.routes) {
+  if (referenced.has(route.file)) continue;
+  suggestions.push({
+    priority: 10, kind: 'route',
+    title: \`\${route.method} \${route.path}\`,
+    file: route.file, line: route.line,
+    prompt: \`Map route \${route.method} \${route.path} (\${route.file}:\${route.line})...\`,
+  });
+}`,
+            callouts: [
+              '<strong>Actionable prompts:</strong> Every gap ships with a ready-to-paste instruction for a coding agent.'
+            ]
+          },
+          {
+            path: 'src/core/context.ts',
+            badge: 'core',
+            exports: 'buildContext, contextTokenEstimate',
+            what: 'Builds a compact, token-budgeted digest of relevant maps (always prioritizing <code>00-overview</code>), node IDs, refs, edges, locked nodes, unmapped files, and pending drift for an AI agent before it edits code.',
+            connects: 'Used by <code>vibemap context</code> and MCP <code>vibemap_context</code>.',
+            fileHeader: 'src/core/context.ts (lines 96–109)',
+            code: `for (const loaded of selected) {
+  if (lines.join('\\n').length / 4 > budget * 0.72) {
+    lines.push(\`… \${selected.length - selected.indexOf(loaded)} more maps trimmed by budget\`);
+    break;
+  }
+  const map = loaded.map;
+  lines.push(\`## \${loaded.id}  [\${map.level ?? 'unleveled'}]\${map.summary ? \` "\${map.summary}"\` : ''}\`);
+  if (map.type === 'graph') {
+    for (const node of map.nodes) {
+      const lockMark = locked.includes(\`\${loaded.id}#\${node.id}\`) ? ' [LOCKED]' : '';
+      lines.push(\`  \${node.id} (\${node.kind}...) \${node.label}\${lockMark}\`);
+    }
+  }
+}`,
+            callouts: [
+              '<strong>Budget guard:</strong> Reserves 28% of the token budget for trailing unmapped files and pending drift warnings.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-mutations',
+        title: '3. Atomic Ops, Locks, Journal & History',
+        layer: 'core',
+        items: [
+          {
+            path: 'src/core/ops.ts',
+            badge: 'core',
+            exports: 'applyOpsToContent, structuralIssues, diffPreview, OpsError, RevisionConflictError',
+            what: 'Applies a batch of 17 patch operations directly onto a parsed YAML <code>Document</code> so untouched comments and key order survive. Validates the resulting map structurally and against human locks before returning.',
+            connects: 'Called by writer.ts, mcp.ts (dry_run), and cli/main.ts (dry-run).',
+            fileHeader: 'src/core/ops.ts (lines 246–265 & 410–422)',
+            code: `} else if (op.op === 'remove_node') {
+  const map = asGraph(snapshot(), op);
+  const index = nodeIndex(map, op.id);
+  if (index === -1) throw new OpsError(\`Node "\${op.id}" does not exist.\`, 'E004', [], opIndex);
+  doc.deleteIn(['nodes', index]);
+  const current = snapshot();
+  if (current.type === 'graph') {
+    for (let i = current.edges.length - 1; i >= 0; i--) {
+      const edge = current.edges[i]!;
+      if (edge.from === op.id || edge.to === op.id) doc.deleteIn(['edges', i]);
+    }
+    // Also cleans walkthrough focus arrays!
+  }
+}
+// Post-batch validation + lock enforcement:
+const final = MapSchema.safeParse(finalParsed.data);
+const problems = structuralIssues(after);
+if (options.enforceLocks && options.locks) assertLocks(before, after, options.locks, mapId);`,
+            callouts: [
+              '<strong>Cascading integrity:</strong> <code>remove_node</code> and <code>rename_node</code> automatically cascade through <code>edges</code> and <code>walkthrough.focus</code>.',
+              '<strong>All-or-nothing:</strong> Any failure in the batch throws before anything is written to disk.'
+            ]
+          },
+          {
+            path: 'src/core/locks.ts',
+            badge: 'core',
+            exports: 'nodeLockHash, lockNode, unlockNode, lockStatus, lockKey',
+            what: 'Hashes only semantic node properties (id, label, kind, group, status, description, plain, refs, tags, phase, drill) into <code>.vibemap/locks.json</code> so layout or evidence changes never break a lock.',
+            connects: 'Used by ops.ts, writer.ts, validate.ts, server.ts, and cli/main.ts.',
+            fileHeader: 'src/core/locks.ts (lines 18–33)',
+            code: `export function nodeLockHash(node: VibeNode): string {
+  const semantic = {
+    id: node.id, label: node.label, kind: node.kind,
+    group: node.group, status: node.status, description: node.description,
+    plain: node.plain, refs: node.refs, tags: node.tags,
+    phase: node.phase, drill: node.drill,
+  };
+  return hashObject(semantic);
+}`,
+            callouts: [
+              '<strong>Canonical SHA-1:</strong> Uses sorted-key <code>canonicalJson</code> so key reordering in YAML does not trigger false <code>E009</code> errors.'
+            ]
+          },
+          {
+            path: 'src/core/writer.ts',
+            badge: 'core',
+            exports: 'applyOpsToFile, writeMapContent, saveLayout, pruneSidecar, readMapContent',
+            what: 'Orchestrates persistent map writes: checks optimistic concurrency <code>baseRev</code>, enforces locks for agents, writes atomically, appends a journal entry, and auto-locks nodes modified by a human.',
+            connects: 'Called by server.ts, cli/main.ts, and agent-kit/mcp.ts.',
+            fileHeader: 'src/core/writer.ts (lines 43–66)',
+            code: `const content = readText(mapPath(project, mapId));
+const rev = sha1(content);
+if (options.baseRev && options.baseRev !== rev) {
+  throw new RevisionConflictError(rev, content);
+}
+const origin = options.origin ?? 'agent';
+const result = applyOpsToContent(content, file, mapId, ops, {
+  origin, enforceLocks: origin !== 'human', locks, newNodeStatus: options.newNodeStatus,
+});
+await writeFileAtomic(mapPath(project, mapId), result.content);
+const journal = await recordJournal(project, mapId, result.content, origin, options.summary ?? result.journalSummary);
+updateLocksAfterWrite(project, mapId, beforeMap, result.map, result.renamed, origin, locks, result.changedNodeIds);`,
+            callouts: [
+              '<strong>Auto-locking human edits:</strong> When <code>origin === "human"</code> and <code>autoLockHumanEdits</code> is true, any modified node is locked in <code>locks.json</code>.'
+            ]
+          },
+          {
+            path: 'src/core/journal.ts',
+            badge: 'core',
+            exports: 'recordJournal, pruneJournal, listJournal, journalPointAt',
+            what: 'Records full-content map snapshots in <code>.vibemap/.cache/journal/</code> on every accepted write or disk edit, deduplicating identical consecutive revisions and pruning oldest entries.',
+            connects: 'Used by writer.ts, create-map.ts, server.ts, history.ts, and change-delta.ts.',
+            fileHeader: 'src/core/journal.ts (lines 22–40)',
+            code: `const rev = sha1(content);
+const existing = await latestJournalForMap(project, mapId);
+if (existing && existing.rev === rev) return existing;
+const ts = new Date();
+const id = \`\${ts.toISOString().replace(/[-:.TZ]/g, '')}-\${rev.slice(0, 8)}\`;
+await writeFileAtomic(path.join(dir, \`\${id}.json\`), \`\${JSON.stringify(entry)}\\n\`);
+await pruneJournal(project);`,
+            callouts: [
+              '<strong>Pre-commit time travel:</strong> Enables the Timeline tab and change-delta computation even before a project has any git commits.'
+            ]
+          },
+          {
+            path: 'src/core/change-delta.ts',
+            badge: 'core',
+            exports: 'computeChangeDelta, commitBaselines, ensureBaselines, setBaseline',
+            what: 'Tracks each map’s last recorded baseline revision in <code>.vibemap/.cache/change-baseline.json</code> and diffs the working map against that baseline when computing change deltas.',
+            connects: 'Called by <code>vibemap change add</code>, <code>create-map.ts</code>, and <code>mcp.ts</code>.',
+            fileHeader: 'src/core/change-delta.ts (lines 84–102)',
+            code: `    const baseline = baselines[mapId];
+    let baseMap: VibeMap | null = null;
+    if (baseline) {
+      bases[mapId] = baseline.rev;
+      const point = await journalPointAt(project, mapId, baseline.rev);
+      if (point) {
+        const { parseMapContent } = await import('./maps.js');
+        const parsed = parseMapContent(point.content, mapFileFromId(mapId), mapId);
+        baseMap = parsed.map ?? null;
+      }
+    }
+    if (!baseMap) baseMap = emptyMap(head.map.type, head.map.title);
+    const diff = diffMaps(mapId, baseMap, head.map, baseline?.rev ?? '', head.rev);
+    delta.added_nodes.push(...diff.added.map((n) => \`\${mapId}#\${n.id}\`));
+    delta.modified_nodes.push(...diff.modified.map((n) => \`\${mapId}#\${n.id}\`));
+    delta.removed_nodes.push(...diff.removed.map((n) => \`\${mapId}#\${n.id}\`));`,
+            callouts: [
+              '<strong>Accurate multi-edit deltas:</strong> Multiple patches between change entries collapse into one net semantic diff.'
+            ]
+          },
+          {
+            path: 'src/core/changes.ts',
+            badge: 'core',
+            exports: 'addChangeEntry, parseChange, listChanges, sealChange, latestUnsealedChange, getSection',
+            what: 'Reads and writes Markdown change-log files in <code>.vibemap/changes/</code> with structured YAML frontmatter (<code>delta</code>, <code>bases</code>, <code>commit</code>) and attaches git commit SHAs when sealing.',
+            connects: 'Called by <code>cli/main.ts</code>, <code>mcp.ts</code>, <code>validate.ts</code>, and <code>server.ts</code>.',
+            fileHeader: 'src/core/changes.ts (lines 179–188)',
+            code: `export async function sealChange(project: Project, entry: ChangeEntry, commit: string): Promise<void> {
+  const raw = readText(changeSealPath(project, entry));
+  const end = raw.indexOf('\\n---\\n', 4);
+  if (end === -1) throw new Error('Change frontmatter is malformed');
+  const front = parseYamlText(raw.slice(4, end), entry.file).data as Record<string, unknown>;
+  front.commit = commit;
+  const body = raw.slice(end + 5).replace(/^\\n+/, '');
+  const content = \`---\\n\${stringifyYaml(front).trimEnd()}\\n---\\n\\n\${body}\`;
+  await writeFileAtomic(changeSealPath(project, entry), content);
+}`,
+            callouts: [
+              '<strong>Body preservation:</strong> <code>sealChange</code> updates only the YAML frontmatter <code>commit</code> field while leaving the Markdown body untouched.'
+            ]
+          },
+          {
+            path: 'src/core/history.ts',
+            badge: 'core',
+            exports: 'listHistory, listGitHistory, mapAtRev, diffRevs, contentAtRev',
+            what: 'Combines local journal snapshots with <code>git log --follow</code> commits into a unified chronological timeline and reconstructs parsed maps at any revision.',
+            connects: 'Used by server.ts (<code>/history</code>, <code>/at</code>, <code>/diff</code>) and <code>phases.ts</code>.',
+            fileHeader: 'src/core/history.ts (lines 52–64)',
+            code: `export async function listHistory(project: Project, mapId: string, limit = 100): Promise<HistoryPoint[]> {
+  const journal = await listJournal(project, mapId, limit);
+  const journalPoints: HistoryPoint[] = journal.map((entry) => ({
+    id: entry.id, ts: entry.ts, kind: 'journal', origin: entry.origin, summary: entry.summary, rev: entry.id,
+  }));
+  const gitPoints = project.config.history.source === 'git' ? listGitHistory(project, mapId, limit) : [];
+  return [...journalPoints, ...gitPoints].sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, limit);
+}`,
+            callouts: [
+              '<strong>Dual lookup:</strong> <code>contentAtRev</code> checks <code>working</code>, then journal ID/rev, then falls back to <code>git show</code>.'
+            ]
+          },
+          {
+            path: 'src/core/diff.ts',
+            badge: 'core',
+            exports: 'diffMaps, diffSummary, diffHasChanges, unionNodeIds',
+            what: 'Compares two maps by stable node/edge IDs (supporting graph, sequence, and ERD), lists modified fields, and flags likely renames based on shared code refs or &ge;80% label token similarity.',
+            connects: 'Called by history.ts, change-delta.ts, pr-summary.ts, and server.ts (<code>tryRebase</code>).',
+            fileHeader: 'src/core/diff.ts (lines 100–115)',
+            code: `const possibleRenames: NonNullable<MapDiff['possibleRenames']> = [];
+for (const out of removed) {
+  for (const inn of added) {
+    if (out.kind !== inn.kind) continue;
+    const refsA = new Set((out.refs ?? []).map((r) => r.path));
+    const overlap = (inn.refs ?? []).some((r) => refsA.has(r.path));
+    const similarity = labelSimilarity(out.label, inn.label);
+    if (overlap || similarity >= 0.8) {
+      possibleRenames.push({ from: out.id, to: inn.id, reason: overlap ? 'same code refs' : \`similar labels\` });
+    }
+  }
+}`,
+            callouts: [
+              '<strong>Dice similarity + ref overlap:</strong> Helps reviewers spot manual YAML ID renames when <code>rename_node</code> was not used.'
+            ]
+          },
+          {
+            path: 'src/core/create-map.ts',
+            badge: 'core',
+            exports: 'createMap',
+            what: 'Creates a validated skeleton file for any of the 4 map types, writes it atomically, and records an initial journal entry and change baseline.',
+            connects: 'Called by <code>vibemap map new</code> and <code>POST /api/maps</code>.',
+            fileHeader: 'src/core/create-map.ts (lines 45–59)',
+            code: `const map =
+  type === 'graph' ? { ...base, type: 'graph' as const, groups: [], nodes: [], edges: [] }
+  : type === 'sequence' ? { ...base, type: 'sequence' as const, participants: [], steps: [], fragments: [] }
+  : type === 'erd' ? { ...base, type: 'erd' as const, entities: [], relations: [] }
+  : { ...base, type: 'mermaid' as const, source: 'flowchart LR\\n  start[Start here]\\n' };
+await writeFileAtomic(abs, content);
+await recordJournal(project, id, content, 'cli', \`Create map \${id}\`);
+await setBaseline(project, id, sha1(content), type);`,
+            callouts: [
+              '<strong>Auto-leveling:</strong> Automatically sets <code>level: overview</code> when creating <code>00-overview</code>.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-layout',
+        title: '4. Layout Engine, Quality Metrics & Exporters',
+        layer: 'core',
+        items: [
+          {
+            path: 'src/core/theme.ts',
+            badge: 'core',
+            exports: 'measureText, wrapText, shapeForKind, fillForKind, kindLabel',
+            what: 'Estimates text widths (<code>text.length * fontSize * 0.56</code>), wraps node labels across lines (breaking long identifiers by character), and maps node kinds to SVG shapes and theme colors.',
+            connects: 'Imported by <code>layout.ts</code>, <code>layout-elk.ts</code>, <code>label-box.ts</code>, <code>render.ts</code>, and <code>MapCanvas.tsx</code>.',
+            fileHeader: 'src/core/theme.ts (lines 58–81)',
+            code: `export function shapeForKind(kind: NodeKind | string): NodeShape {
+  switch (kind) {
+    case 'database':
+    case 'cache':
+    case 'storage':
+    case 'actor':
+      return 'ellipse';
+    case 'decision':
+      return 'diamond';
+    case 'note':
+      return 'sticky';
+    case 'queue':
+      return 'parallelogram';
+    case 'ui':
+    case 'page':
+    case 'component':
+    case 'function':
+    case 'file':
+    case 'process':
+      return 'rounded';
+    default:
+      return 'rect';
+  }
+}`,
+            callouts: [
+              '<strong>Browser-safe text sizing:</strong> Uses deterministic character math instead of Canvas/DOM <code>measureText</code> so Node CLI and browser layouts match 1:1.'
+            ]
+          },
+          {
+            path: 'src/core/label-box.ts',
+            badge: 'core',
+            exports: 'edgeLabelBox, edgeLabelLines, EDGE_LABEL_FONT_SIZE, EDGE_LABEL_HALO',
+            what: 'Computes the exact screen bounding box for an edge label (including multi-line vertical offset and halo padding) so placement and quality collision checks agree on every pixel.',
+            connects: 'Imported by <code>layout.ts</code> and <code>layout-quality.ts</code>.',
+            fileHeader: 'src/core/label-box.ts (lines 32–39)',
+            code: `export function edgeLabelBox(edge: EdgeLabelInput, halo = EDGE_LABEL_HALO): LabelBox | null {
+  const lines = edgeLabelLines(edge);
+  if (!lines.length) return null;
+  const w = Math.max(...lines.map((line) => measureText(line, EDGE_LABEL_FONT_SIZE)), 0) + halo * 2;
+  const h = lines.length * EDGE_LABEL_LINE_HEIGHT + halo * 2;
+  const textY = edge.labelPos.y - (lines.length - 1) * 8.5;
+  return { x: edge.labelPos.x - w / 2, y: textY - h / 2, w, h };
+}`,
+            callouts: [
+              '<strong>Explicit empty array guard:</strong> When <code>labelLines</code> is <code>[]</code>, the layout declined to place an unplaceable label and no phantom box is measured.'
+            ]
+          },
+          {
+            path: 'src/core/geometry.ts',
+            badge: 'core',
+            exports: 'polylinePath, layoutEdgePath',
+            what: 'Converts orthogonal polylines into SVG path strings with rounded quadratic (<code>Q</code>) corners while preserving legacy cubic Bézier paths if present.',
+            connects: 'Used by <code>layout-elk.ts</code>, <code>render.ts</code>, and <code>MapCanvas.tsx</code>.',
+            fileHeader: 'src/core/geometry.ts (lines 22–41)',
+            code: `  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1]!;
+    const cur = points[i]!;
+    const next = points[i + 1]!;
+    const lenPrev = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const lenNext = Math.hypot(next.x - cur.x, next.y - cur.y);
+    const rr = Math.min(r, lenPrev / 2, lenNext / 2);
+    const inX = cur.x + ((prev.x - cur.x) / lenPrev) * rr;
+    const inY = cur.y + ((prev.y - cur.y) / lenPrev) * rr;
+    const outX = cur.x + ((next.x - cur.x) / lenNext) * rr;
+    const outY = cur.y + ((next.y - cur.y) / lenNext) * rr;
+    d += \` L \${round(inX)} \${round(inY)} Q \${round(cur.x)} \${round(cur.y)} \${round(outX)} \${round(outY)}\`;
+  }`,
+            callouts: [
+              '<strong>Corner clamping:</strong> Radius shrinks to <code>min(r, lenPrev/2, lenNext/2)</code> so short segments never overshoot.'
+            ]
+          },
+          {
+            path: 'src/core/layout.ts',
+            badge: 'core',
+            exports: 'layoutMap, layoutGraphMap, layoutErdMap, rankGraph, measureNodeBox',
+            what: 'The default layout engine. Ranks cyclic graphs via DFS back-edge removal, sizes groups bottom-up into a super-graph, routes long edges through dummy channels, folds wide diagrams &gt;2.2:1, distributes ports &ge;14px apart, runs A* obstacle-avoidance routing, and places collision-free edge labels. Also lays out Sequence and ERD diagrams.',
+            connects: 'Used synchronously by viewer <code>App.tsx</code>, <code>render.ts</code>, <code>inspect.ts</code>, and <code>validate.ts</code>.',
+            fileHeader: 'src/core/layout.ts (lines 1188–1231)',
+            code: `  const isClear = (pts: Array<{ x: number; y: number }>): boolean => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      for (const obs of obstacles) {
+        if (segmentHitsBox(pts[i]!, pts[i + 1]!, obs)) return false;
+      }
+    }
+    return true;
+  };
+  if (Math.abs(startStub.x - endStub.x) < 1 || Math.abs(startStub.y - endStub.y) < 1) {
+    const cand = [pStart, startStub, endStub, pEnd];
+    if (isClear([pStart, startStub, endStub, pEnd])) return simplifyPolyline(cand);
+  }
+  const midX = (startStub.x + endStub.x) / 2;
+  const candMidX = [pStart, startStub, { x: midX, y: startStub.y }, { x: midX, y: endStub.y }, endStub, pEnd];
+  if (isClear(candMidX)) return simplifyPolyline(candMidX);
+  const subPath = aStarGrid(startStub, endStub, gridX, gridY, obstacles);
+  return simplifyPolyline([pStart, ...subPath, pEnd]);`,
+            callouts: [
+              '<strong>Turn penalty in A*:</strong> <code>aStarGrid</code> adds an 80-unit penalty on H/V direction changes so edges stay clean with minimal bends.',
+              '<strong>Stability preservation:</strong> Layer tie-breaking consults <code>options.previous</code> node coordinates so adding a node minimally perturbs existing ordering.'
+            ]
+          },
+          {
+            path: 'src/core/layout-engine.ts',
+            badge: 'core',
+            exports: 'layoutMapAsync, getLayoutEngine, legacyEngine',
+            what: 'Async dispatcher over the <code>LayoutEngine</code> interface. Keeps <code>legacy</code> as default and dynamically imports <code>layout-elk.ts</code> only when requested.',
+            connects: 'Called by <code>validateProjectAsync</code>, <code>inspectMapAsync</code>, and <code>renderFormatAsync</code>.',
+            fileHeader: 'src/core/layout-engine.ts (lines 27–33)',
+            code: `export async function getLayoutEngine(name: LayoutEngineName = 'legacy'): Promise<LayoutEngine> {
+  if (name === 'elk') {
+    const { elkEngine } = await import('./layout-elk.js');
+    return elkEngine;
+  }
+  return legacyEngine;
+}`,
+            callouts: [
+              '<strong>Bundle isolation:</strong> Lazy dynamic import keeps <code>elkjs</code> out of the browser viewer build and default CLI startup.'
+            ]
+          },
+          {
+            path: 'src/core/layout-elk.ts',
+            badge: 'core',
+            exports: 'layoutGraphElk, elkEngine',
+            what: 'Opt-in adapter for <code>elkjs</code>. Works around two <code>elkjs 0.12</code> compound-graph crashes (groups without internal edges and labels inside compound groups) and falls back to flat layout + derived group bounding boxes on error.',
+            connects: 'Lazy-loaded by <code>layout-engine.ts</code>.',
+            fileHeader: 'src/core/layout-elk.ts (lines 324–340)',
+            code: `export const elkEngine: LayoutEngine = {
+  name: 'elk',
+  async layout(map, theme, options = {}) {
+    if (map.type !== 'graph') return layoutMap(map, theme, options);
+    const elkOptions = options as ElkLayoutOptions;
+    try {
+      return await layoutGraphElk(map, theme, elkOptions);
+    } catch {
+      const flat = await layoutGraphElk(map, theme, { ...elkOptions, flattenGroups: true });
+      return {
+        ...flat,
+        warnings: [...flat.warnings, 'W-ELK-FLAT: compound layout failed; groups flattened.'],
+      };
+    }
+  },
+};`,
+            callouts: [
+              '<strong>Why experimental:</strong> Documented in <code>docs/layout/DECISION-elk.md</code>; <code>elkjs 0.12</code> crashes on 5/8 grouped maps.'
+            ]
+          },
+          {
+            path: 'src/core/layout-quality.ts',
+            badge: 'core',
+            exports: 'layoutQuality, LayoutQualityMetrics',
+            what: 'Evaluates 14 geometric invariants on a layout result: node overlaps, group overlaps/margins/containment, edge-node crossings (6px inflated box), edge-edge crossings, group-label overlaps, label collisions, port spacing (&ge;12px), degree, aspect ratio, and bends.',
+            connects: 'Called by <code>validate.ts</code>, <code>inspect.ts</code>, and <code>test/layout/acceptance.test.ts</code>.',
+            fileHeader: 'src/core/layout-quality.ts (lines 198–214)',
+            code: `let edgeNodeCrossings = 0;
+for (let i = 0; i < graph.edges.length; i++) {
+  const edge = graph.edges[i]!;
+  const pts = edgeSegments[i]!;
+  for (const node of graph.nodes) {
+    if (node.id === edge.from || node.id === edge.to) continue;
+    const inflated = { x: node.x - 6, y: node.y - 6, w: node.w + 12, h: node.h + 12 };
+    let hit = false;
+    for (let k = 0; k < pts.length - 1; k++) {
+      if (segmentIntersectsBox(pts[k]!, pts[k + 1]!, inflated)) { hit = true; break; }
+    }
+    if (hit) edgeNodeCrossings++;
+  }
+}`,
+            callouts: [
+              '<strong>6px clearance buffer:</strong> Inflating node boxes during crossing detection ensures edges never visually graze a node border.'
+            ]
+          },
+          {
+            path: 'src/core/inspect.ts',
+            badge: 'core',
+            exports: 'inspectMap, inspectMapAsync, formatInspect',
+            what: 'Combines <code>layoutMap</code> with <code>layoutQuality</code> and label-overflow checks into an <code>InspectReport</code> formatted for terminals or agents.',
+            connects: 'Exposed via <code>vibemap inspect</code> and MCP <code>vibemap_inspect</code>.',
+            fileHeader: 'src/core/inspect.ts (lines 75–80)',
+            code: `export function inspectMap(project: Project, id: string): InspectReport {
+  const loaded = loadMap(project, id);
+  const sidecar = readLayout(project, id);
+  const layout = layoutMap(loaded.map, project.theme, { sidecar });
+  return buildInspectReport(project, id, loaded, layout);
+}`,
+            callouts: [
+              '<strong>Agent feedback loop:</strong> Lets an agent inspect crossing counts without opening a browser.'
+            ]
+          },
+          {
+            path: 'src/core/render.ts',
+            badge: 'core',
+            exports: 'renderSvg, renderMermaid, renderMarkdown, renderExcalidraw, renderFormat, renderFormatAsync',
+            what: 'Exports laid-out maps into standalone SVG (with evidence badges and halo edge labels), Mermaid syntax, Markdown component tables, or Excalidraw v2 JSON using deterministic FNV-1a seeds.',
+            connects: 'Called by <code>vibemap render</code>, <code>static-export.ts</code>, <code>pr-summary.ts</code>, and <code>server.ts</code>.',
+            fileHeader: 'src/core/render.ts (lines 258–265 & 388–395)',
+            code: `function seedFor(text: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash) % 2_147_483_647;
+}
+
+export function renderFormat(map: VibeMap, theme: Theme, format: ExportFormat, evidence?: EvidenceMap, sidecar?: MapLayoutSidecar | null, mapId = 'map'): string {
+  const layout = layoutFor(map, theme, sidecar);
+  if (format === 'svg') return renderSvg(map, theme, layout, evidence, sidecar);
+  if (format === 'mermaid') return renderMermaid(map);
+  if (format === 'md') return renderMarkdown(map, evidence);
+  if (format === 'excalidraw') return JSON.stringify(renderExcalidraw(map, theme, layout, mapId), null, 2);
+  throw new Error('PNG export requires the optional Playwright dependency. Use --format svg for now.');
+}`,
+            callouts: [
+              '<strong>Deterministic Excalidraw export:</strong> FNV-1a hashing keeps element seeds identical across runs so git diffs stay clean.'
+            ]
+          },
+          {
+            path: 'src/core/static-export.ts',
+            badge: 'core',
+            exports: 'staticExport',
+            what: 'Generates a zero-server static HTML documentation bundle (<code>index.html</code>, <code>maps/*.svg</code>, <code>data.json</code>, <code>README.txt</code>) including validation, coverage, changes, phases, and notes—excluding secrets and caches.',
+            connects: 'Called by <code>vibemap export --static &lt;dir&gt;</code>.',
+            fileHeader: 'src/core/static-export.ts (lines 35–42 & 70–75)',
+            code: `export async function staticExport(project: Project, outDir: string): Promise<StaticExportResult> {
+  const out = path.resolve(outDir);
+  if (out === path.resolve(project.root) || out === path.resolve(project.vibemapDir)) {
+    throw new Error('Refusing to export into the project root or .vibemap/. Choose a subdirectory such as ./site.');
+  }
+  fs.mkdirSync(path.join(out, 'maps'), { recursive: true });
+  const { maps } = loadAllMaps(project);
+  const report = await validateProjectAsync(project, { strict: false });`,
+            callouts: [
+              '<strong>Safe output guard:</strong> Refuses to write directly into the project root or <code>.vibemap/</code>.'
+            ]
+          },
+          {
+            path: 'src/core/schema-export.ts',
+            badge: 'core',
+            exports: 'jsonSchemaBundle, schemaMarkdown',
+            what: 'Generates a draft-07 JSON Schema bundle via <code>zod-to-json-schema</code> for all 7 VisuCode file types and emits the concise Markdown syntax reference.',
+            connects: 'Exposed via <code>vibemap schema --format md|json</code> and MCP <code>vibemap_schema</code>.',
+            fileHeader: 'src/core/schema-export.ts (lines 12–24)',
+            code: `export function jsonSchemaBundle(): Record<string, unknown> {
+  return {
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    title: 'VisuCode file formats',
+    maps: zodToJsonSchema(MapSchema, { name: 'VibeMap', target: 'jsonSchema7' }),
+    config: zodToJsonSchema(ConfigSchema, { name: 'VibeMapConfig', target: 'jsonSchema7' }),
+    theme: zodToJsonSchema(ThemeSchema, { name: 'VibeMapTheme', target: 'jsonSchema7' }),
+    phases: zodToJsonSchema(PhasesSchema, { name: 'VibeMapPhases', target: 'jsonSchema7' }),
+    layout: zodToJsonSchema(LayoutSidecarSchema, { name: 'VibeMapLayout', target: 'jsonSchema7' }),
+    change: zodToJsonSchema(ChangeFrontmatterSchema, { name: 'VibeMapChange', target: 'jsonSchema7' }),
+    ops: zodToJsonSchema(OpsFileSchema, { name: 'VibeMapOps', target: 'jsonSchema7' }),
+  };
+}`,
+            callouts: [
+              '<strong>Single schema source:</strong> JSON Schema is derived directly from Zod schemas so documentation never drifts from validation.'
+            ]
+          },
+        ]
+      },
+      {
+        id: 'grp-lifecycle',
+        title: '5. Project Lifecycle, Notes, Phases & Diagnostics',
+        layer: 'core',
+        items: [
+          {
+            path: 'src/core/init.ts',
+            badge: 'core',
+            exports: 'initProject, detectAgents, syncAgents, addAgent, initNextSteps',
+            what: 'Creates <code>.vibemap/</code> and its subdirectories, detects existing coding agents (Claude, Cursor, Codex, Copilot, Gemini, Windsurf, Aider), writes rule blocks and hooks, and triggers an initial project scan.',
+            connects: 'Called by <code>vibemap init</code>, <code>vibemap agents add/sync</code>, and <code>server.ts:updateConfig</code>.',
+            fileHeader: 'src/core/init.ts (lines 31–43)',
+            code: `export function detectAgents(root: string): AgentTarget[] {
+  const found = new Set<AgentTarget>();
+  const exists = (rel: string): boolean => fs.existsSync(path.join(root, rel));
+  if (exists('CLAUDE.md') || exists('.claude')) found.add('claude-code');
+  if (exists('.cursor')) found.add('cursor');
+  if (exists('AGENTS.md')) found.add('codex');
+  if (exists('.github/copilot-instructions.md')) found.add('copilot');
+  if (exists('GEMINI.md')) found.add('gemini');
+  if (exists('.windsurf')) found.add('windsurf');
+  if (exists('.aider.conf.yml') || exists('CONVENTIONS.md')) found.add('aider');
+  if (found.size === 0) found.add('codex');
+  return [...found];
+}`,
+            callouts: [
+              '<strong>Non-destructive init:</strong> Uses <code>writeIfMissing()</code> on config/theme/phases/locks so re-running <code>init</code> never overwrites user settings.'
+            ]
+          },
+          {
+            path: 'src/core/bootstrap.ts',
+            badge: 'core',
+            exports: 'bootstrapProject, buildBootstrapPrompt, bootstrapInstructions',
+            what: 'Turns scanner facts (routes, data models, entrypoints, env names, runtime deps) into a concrete <code>.vibemap/BOOTSTRAP_PROMPT.md</code> brief so an AI agent maps only verified code.',
+            connects: 'Called by <code>vibemap bootstrap</code> and <code>POST /api/bootstrap</code>.',
+            fileHeader: 'src/core/bootstrap.ts (lines 107–123)',
+            code: `export async function bootstrapProject(project: Project, out?: string): Promise<BootstrapInfo> {
+  const facts = loadFacts(project) ?? scanProject(project, { full: true }).facts;
+  const prompt = buildBootstrapPrompt(project, facts);
+  const rel = out ?? '.vibemap/BOOTSTRAP_PROMPT.md';
+  const abs = path.isAbsolute(rel) ? rel : path.join(project.root, rel);
+  await writeFileAtomic(abs, prompt);
+  return {
+    prompt,
+    summary: {
+      files: facts.files.length,
+      routes: facts.routes.length,
+      models: facts.models.length,
+      deps: facts.deps.length,
+      entrypoints: facts.entrypoints,
+    },
+  };
+}`,
+            callouts: [
+              '<strong>Anti-hallucination anchor:</strong> Embeds exact file paths and line numbers from <code>facts.json</code> directly into the onboarding prompt.'
+            ]
+          },
+          {
+            path: 'src/core/notes.ts',
+            badge: 'core',
+            exports: 'listNotes, parseNote, notePathFromApi, parseWikiLinks, noteReferences',
+            what: 'Manages long-form Markdown notes under <code>.vibemap/notes/</code>, validates YAML frontmatter, confines API writes to the notes directory, and extracts <code>[[map#node]]</code> wiki links for validation and UI deep-linking.',
+            connects: 'Called by validate.ts, server.ts, and static-export.ts.',
+            fileHeader: 'src/core/notes.ts (lines 122–131)',
+            code: `export function parseWikiLinks(body: string): Array<{ map: string; node?: string }> {
+  const out: Array<{ map: string; node?: string }> = [];
+  for (const match of body.matchAll(/\\[\\[([^\\]]+)\\]\\]/g)) {
+    const target = match[1]!.split('|')[0]!.trim();
+    const [map, node] = target.split('#');
+    if (!map) continue;
+    out.push({ map, node: node || undefined });
+  }
+  return out;
+}`,
+            callouts: [
+              '<strong>Validated links:</strong> Every <code>[[map#node]]</code> link in a note is verified by <code>vibemap check</code> (<code>E011</code>).'
+            ]
+          },
+          {
+            path: 'src/core/phases.ts',
+            badge: 'core',
+            exports: 'addPhase, startPhase, finishPhase, phaseProgress',
+            what: 'Manages roadmap phases in <code>.vibemap/phases.yaml</code>, enforces single-active-phase transitions, records git HEAD or journal IDs as snapshots on finish, and tallies <code>built</code> vs <code>planned</code> nodes.',
+            connects: 'Called by <code>vibemap phase</code> and <code>/api/phases</code>.',
+            fileHeader: 'src/core/phases.ts (lines 59–73)',
+            code: `export async function finishPhase(project: Project, id: string): Promise<Phase> {
+  const phases = readPhases(project);
+  const phase = phases.phases.find((p) => p.id === id);
+  if (!phase) throw new Error(\`Unknown phase "\${id}".\`);
+  phase.status = 'done';
+  phase.finished = today();
+  const head = gitHead(project);
+  if (head) phase.snapshot = head;
+  else {
+    const latest = await latestJournal(project);
+    if (latest) phase.snapshot = latest.id;
+  }
+  await writePhases(project, phases);
+  return phase;
+}`,
+            callouts: [
+              '<strong>Snapshot diffing:</strong> Storing the git/journal snapshot lets the Phases UI open a one-click diff of everything built up to that milestone.'
+            ]
+          },
+          {
+            path: 'src/core/pr-summary.ts',
+            badge: 'core',
+            exports: 'prSummary',
+            what: 'Diffs changed map files between <code>--base &lt;ref&gt;</code> and <code>HEAD</code>/working tree, generating a GitHub-ready Markdown summary table with collapsible before/after Mermaid diagrams and validation errors.',
+            connects: 'Exposed via <code>vibemap pr-summary</code>; calls <code>diffMaps</code>, <code>renderMermaid</code>, and <code>validateProjectAsync</code>.',
+            fileHeader: 'src/core/pr-summary.ts (lines 74–90)',
+            code: `    const mapId = mapIdFromFile(rel);
+    const baseContent = atBase(project, base, rel);
+    const headContent = atHead(project, rel);
+    const baseMap = baseContent ? parse(baseContent, rel) : null;
+    const headMap = headContent ? parse(headContent, rel) : null;
+    let diff: MapDiff | null = null;
+    if (baseMap && headMap) diff = diffMaps(mapId, baseMap, headMap, base, 'working');
+    const summary = baseMap && headMap ? diffSummary(diff!) : baseMap ? 'map deleted' : 'map added';
+    const added = diff?.added.length ?? (headMap && headMap.type === 'graph' ? headMap.nodes.length : 0);
+    const removed = diff?.removed.length ?? (baseMap && baseMap.type === 'graph' ? baseMap.nodes.length : 0);
+    lines.push(\`| \\\`\${mapId}\\\` | \${summary} | +\${added} / −\${removed} | +\${diff?.addedEdges.length ?? 0} / −\${diff?.removedEdges.length ?? 0} |\`);
+    const before = baseMap ? renderMermaid(baseMap).trimEnd() : null;
+    const after = headMap ? renderMermaid(headMap).trimEnd() : null;`,
+            callouts: [
+              '<strong>Zero-cost PR review:</strong> Reviewers see architectural before/after Mermaid diagrams directly in pull request descriptions.'
+            ]
+          },
+          {
+            path: 'src/core/doctor.ts',
+            badge: 'core',
+            exports: 'doctorProject, formatDoctor, doctorExitCode, migrateProject',
+            what: 'Diagnoses Node.js version (&ge;20), <code>.vibemap/</code> files, writable cache, git availability, agent rules presence, git hooks, and built <code>dist/web</code> assets; also handles basic <code>schema: 1</code> migrations.',
+            connects: 'Called by <code>vibemap doctor</code> and <code>vibemap migrate</code>.',
+            fileHeader: 'src/core/doctor.ts (lines 58–67 & 111–113)',
+            code: `  const cache = path.join(project.vibemapDir, '.cache');
+  try {
+    fs.mkdirSync(cache, { recursive: true });
+    const probe = path.join(cache, '.doctor-write-test');
+    fs.writeFileSync(probe, 'ok');
+    fs.rmSync(probe, { force: true });
+    checks.push({ name: 'Writable cache', status: 'ok', detail: '.vibemap/.cache is writable' });
+  } catch {
+    checks.push({ name: 'Writable cache', status: 'fail', detail: 'cannot write to .vibemap/.cache' });
+  }
+export function doctorExitCode(checks: DoctorCheck[]): number {
+  return checks.some((c) => c.status === 'fail') ? 3 : 0;
+}`,
+            callouts: [
+              '<strong>Environment exit code:</strong> Returns exit code <code>3</code> (<code>EXIT_ENV</code>) when any check fails.'
+            ]
+          },
+          {
+            path: 'src/core/eject.ts',
+            badge: 'core',
+            exports: 'ejectProject, ejectSummary',
+            what: 'Strips VisuCode managed blocks from agent instruction files, removes VisuCode entries from <code>.claude/settings.json</code> and VisuCode-managed git hooks, and optionally deletes <code>.vibemap/</code> with <code>--purge</code>.',
+            connects: 'Called by <code>vibemap eject</code>; delegates to <code>agent-kit/rules.ts</code>.',
+            fileHeader: 'src/core/eject.ts (lines 12–34)',
+            code: `export function ejectProject(root: string, purge = false): EjectResult {
+  const removed: string[] = [];
+  const skipped: string[] = [];
+  const project = loadProject(root);
+  for (const result of removeAgentFiles(project.root, project.config.agents)) {
+    if (result.action === 'skipped') skipped.push(\`\${result.file}\${result.note ? \` (\${result.note})\` : ''}\`);
+    else removed.push(result.file);
+  }
+  if (project.config.agents.includes('claude-code')) {
+    const result = removeClaudeHooks(project.root);
+    if (result.action === 'skipped') skipped.push(\`\${result.file} (\${result.note ?? 'unchanged'})\`);
+    else removed.push(result.file);
+  }
+  if (purge) {
+    fs.rmSync(project.vibemapDir, { recursive: true, force: true });
+    removed.push('.vibemap/');
+  }
+  return { removed, skipped, purged: purge };
+}`,
+            callouts: [
+              '<strong>Safe by default:</strong> Leaves <code>.vibemap/</code> diagrams intact unless <code>--purge</code> is explicitly passed.'
+            ]
+          },
+        ]
+      },
+      {
+        id: 'grp-agents',
+        title: '6. Agent Kit & MCP Server (src/agent-kit/)',
+        layer: 'agent',
+        items: [
+          {
+            path: 'src/agent-kit/guide.ts',
+            badge: 'cli',
+            exports: 'agentGuide',
+            what: 'Generates <code>.vibemap/AGENT_GUIDE.md</code> dynamically from the project’s <code>config.yaml</code> limits, tracking mode, and granularity so coding agents always see live project rules.',
+            connects: 'Called by <code>init.ts</code> and <code>syncAgents()</code>.',
+            fileHeader: 'src/agent-kit/guide.ts (lines 16–29)',
+            code: `// Interpolates live caps from config.limits:
+4. Keep maps small: overview ≤ \${overview.soft} nodes (hard \${overview.hard}), feature ≤ \${feature.soft} (hard \${feature.hard}), detail ≤ \${detail.hard}.
+5. Never edit .vibemap/layouts/, boards/, config.yaml, theme.yaml, locks.json or anything under .cache/.
+6. Never change or delete a locked node.
+8. evidence, coordinates, colours and sizes are computed by the tool. Writing them is an error (E013).`,
+            callouts: [
+              '<strong>Config-driven prompts:</strong> Updating <code>mode</code> or <code>granularity</code> in the UI settings automatically rewrites <code>AGENT_GUIDE.md</code>.'
+            ]
+          },
+          {
+            path: 'src/agent-kit/rules.ts',
+            badge: 'cli',
+            exports: 'AGENT_FILES, managedBlock, upsertManagedBlock, stripManagedBlock, installClaudeHooks, installGitHooks',
+            what: 'Maintains guarded <code>&lt;!-- vibemap:start --&gt;</code> … <code>&lt;!-- vibemap:end --&gt;</code> instruction blocks inside 8 agent rule files without touching surrounding user prose, and merges Claude Code PostToolUse/Stop hooks and git pre/post-commit hooks.',
+            connects: 'Used by <code>init.ts</code> and <code>eject.ts</code>.',
+            fileHeader: 'src/agent-kit/rules.ts (lines 60–69 & 158–170)',
+            code: `export function upsertManagedBlock(content: string, block: string): string {
+  const start = content.indexOf(MANAGED_START);
+  const end = content.indexOf(MANAGED_END);
+  if (start !== -1 && end !== -1 && end > start) {
+    const after = end + MANAGED_END.length;
+    return \`\${content.slice(0, start)}\${block}\${content.slice(after)}\`.replace(/\\n{3,}/g, '\\n\\n').replace(/\\s*$/, '\\n');
+  }
+  const trimmed = content.replace(/\\s*$/, '');
+  return \`\${trimmed ? \`\${trimmed}\\n\\n\` : ''}\${block}\\n\`;
+}`,
+            callouts: [
+              '<strong>Non-invasive merge:</strong> Claude’s <code>.claude/settings.json</code> and existing git hooks are inspected so unrelated user hooks are preserved or safely skipped.'
+            ]
+          },
+          {
+            path: 'src/agent-kit/mcp.ts',
+            badge: 'cli',
+            exports: 'runMcpServer',
+            what: 'Implements a lightweight JSON-RPC 2.0 MCP server over stdin/stdout (protocol <code>2024-11-05</code>) with zero SDK dependency. Exposes 8 tools (<code>vibemap_context</code>, <code>vibemap_get_map</code>, <code>vibemap_patch</code>, <code>vibemap_check</code>, <code>vibemap_suggest</code>, <code>vibemap_change_add</code>, <code>vibemap_inspect</code>, <code>vibemap_schema</code>) and <code>vibemap://maps/*</code> resources.',
+            connects: 'Started by <code>vibemap mcp</code> in <code>cli/main.ts</code>.',
+            fileHeader: 'src/agent-kit/mcp.ts (lines 181–199)',
+            code: `if (name === 'vibemap_patch') {
+  if (typeof args.map !== 'string' || !Array.isArray(args.ops)) throw new Error('map and ops are required');
+  const parsed = OpsFileSchema.safeParse({ ops: args.ops });
+  if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join('; '));
+  const ops = parsed.data.ops as PatchOp[];
+  if (args.dry_run === true) {
+    const preview = applyOpsToContent(content, mapFileFromId(args.map), args.map, ops, { origin: 'agent', enforceLocks: true, locks });
+    result(id, textResult(\`Dry run: \${preview.journalSummary}...\`));
+    return;
+  }
+  const applied = await applyOpsToFile(project, args.map, ops, { origin: 'agent' });
+  result(id, textResult(\`Applied: \${applied.journalSummary}\\nRev: \${applied.rev}\`));
+  return;
+}`,
+            callouts: [
+              '<strong>Lock &amp; dry-run support:</strong> MCP patches pass <code>origin: "agent"</code> so human-locked nodes are always protected.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-cli',
+        title: '7. CLI Entry & Commands (src/cli/)',
+        layer: 'cli',
+        items: [
+          {
+            path: 'src/cli/cli.ts',
+            badge: 'cli',
+            exports: '(binary entry dist/cli.js)',
+            what: 'Ultra-thin binary entrypoint that intercepts <code>hook post-edit</code> using only Node <code>fs</code> and <code>path</code>, appending the edited file path to <code>.vibemap/.cache/pending.json</code> before exiting—avoiding the ~1s module load cost of the full CLI.',
+            connects: 'Lazy-imports <code>./main.js</code> for every other command.',
+            fileHeader: 'src/cli/cli.ts (lines 41–63 & 84–87)',
+            code: `async function postEditHook(args: string[]): Promise<boolean> {
+  const hookIndex = args.findIndex((arg) => arg === 'hook');
+  if (hookIndex === -1 || args[hookIndex + 1] !== 'post-edit') return false;
+  const rootFlag = args.indexOf('--root');
+  const root = findRoot(rootFlag !== -1 ? args[rootFlag + 1] : undefined);
+  if (!root) return true;
+  let payload: Record<string, unknown> = {};
+  try {
+    const raw = await readStdin();
+    if (raw.trim()) payload = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return true;
+  }
+  const toolInput = (payload.tool_input ?? {}) as Record<string, unknown>;
+  const candidate =
+    (toolInput.file_path as string | undefined) ??
+    (toolInput.path as string | undefined) ??
+    (payload.file_path as string | undefined);
+  if (!candidate) return true;
+  const abs = path.resolve(candidate);
+  const rel = path.relative(root, abs).replace(/\\\\/g, '/');
+  if (!rel || rel.startsWith('..') || rel.startsWith('.vibemap/')) return true;
+  const pendingFile = path.join(root, '.vibemap', '.cache', 'pending.json');
+  const state = (() => {
+    try {
+      return JSON.parse(fs.readFileSync(pendingFile, 'utf8')) as { files?: string[]; [key: string]: unknown };
+    } catch {
+      return { schema: 1, generatedAt: new Date().toISOString(), files: [], direct: [], removedRefs: [], unmapped: [] };
+    }
+  })();
+  const files = new Set<string>(Array.isArray(state.files) ? state.files : []);
+  files.add(rel);
+  state.files = [...files].sort().slice(-500);
+  state.generatedAt = new Date().toISOString();
+  fs.mkdirSync(path.dirname(pendingFile), { recursive: true });
+  fs.writeFileSync(pendingFile, \`\${JSON.stringify(state, null, 2)}\\n\`, 'utf8');
+  process.exitCode = 0;
+  return true;
+}
+
+const args = process.argv.slice(2);
+if (!(await postEditHook(args))) {
+  await import('./main.js');
+}`,
+            callouts: [
+              '<strong>Fast path optimization:</strong> Capped at the last 500 touched paths in <code>pending.json</code>.'
+            ]
+          },
+          {
+            path: 'src/cli/io.ts',
+            badge: 'cli',
+            exports: 'EXIT_OK, EXIT_VALIDATION, EXIT_USAGE, EXIT_ENV, EXIT_STRICT_WARNINGS, handleCliError, openBrowser',
+            what: 'Standardizes CLI exit codes (0=ok, 1=validation, 2=usage/stop-hook, 3=env, 4=strict warnings), TTY color formatting (respecting <code>NO_COLOR</code>), cross-platform browser launch, and structured error mapping.',
+            connects: 'Imported throughout <code>src/cli/main.ts</code>.',
+            fileHeader: 'src/cli/io.ts (lines 5–10 & 91–102)',
+            code: `export const EXIT_OK = 0;
+export const EXIT_VALIDATION = 1;
+export const EXIT_USAGE = 2;
+export const EXIT_ENV = 3;
+export const EXIT_STRICT_WARNINGS = 4;
+
+export function handleCliError(error: unknown): number {
+  if (error instanceof CliError) {
+    err(ui.red(\`✖ \${error.message}\`));
+    if (error.hint) err(ui.dim(\`  \${error.hint}\`));
+    return error.exitCode;
+  }`,
+            callouts: [
+              '<strong>Exit code semantics:</strong> <code>hook stop</code> throws <code>CliError(..., 2)</code> so Claude Code recognizes a blocking stop-gate failure.'
+            ]
+          },
+          {
+            path: 'src/cli/main.ts',
+            badge: 'cli',
+            exports: 'Commander CLI program',
+            what: 'Registers all 20+ CLI subcommands (<code>init</code>, <code>view</code>, <code>check</code>, <code>scan</code>, <code>drift</code>, <code>suggest</code>, <code>context</code>, <code>schema</code>, <code>map new</code>, <code>patch</code>, <code>change add/list/show/seal</code>, <code>phase add/start/done/list</code>, <code>lock/unlock</code>, <code>inspect</code>, <code>render</code>, <code>pr-summary</code>, <code>export</code>, <code>agents</code>, <code>bootstrap</code>, <code>doctor</code>, <code>migrate</code>, <code>eject</code>, <code>mcp</code>, <code>hook</code>).',
+            connects: 'Orchestrates all <code>src/core</code>, <code>src/server</code>, and <code>src/agent-kit</code> modules.',
+            fileHeader: 'src/cli/main.ts (lines 112–135 & 758–780)',
+            code: `// Reuses existing server if .cache/server.json responds on /api/health:
+const existing = await existingServer(projectItem);
+if (existing) {
+  out(ui.green(\`✓ VisuCode is already running at \${existing.url}\`));
+  if (open) openBrowser(existing.url);
+  return;
+}
+
+// Claude Stop Hook check:
+if (event === 'stop') {
+  if (payload.stop_hook_active === true) return;
+  if (projectItem.config.tracking.mode === 'off') return;
+  const drift = computeDrift(projectItem, pending?.files.length ? { files: pending.files } : {});
+  const report = validateProject(projectItem, { strict: false });
+  // Blocks exit with code 2 if validation errors or direct/unmapped drift exist
+}`,
+            callouts: [
+              '<strong>Infinite-loop guard:</strong> Checks <code>payload.stop_hook_active === true</code> so Claude doesn’t get trapped if a second stop check triggers.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-server',
+        title: '8. Local HTTP & WebSocket Server (src/server/)',
+        layer: 'server',
+        items: [
+          {
+            path: 'src/server/server.ts',
+            badge: 'server',
+            exports: 'VibeMapServer, startServer',
+            what: 'Runs the local-first HTTP API (25+ endpoints), WebSocket broadcast hub with 30s ping/pong heartbeat, Chokidar file watcher with last-good fallback on broken YAML, static SPA serving with token injection, and optimistic <code>baseRev</code> rebase.',
+            connects: 'Started by <code>vibemap view</code>; calls all <code>src/core</code> modules; serves <code>viewer/</code>.',
+            fileHeader: 'src/server/server.ts (lines 437–461 & 990–1019)',
+            code: `  private onFsEvent(abs: string): void {
+    if (this.closed) return;
+    const rel = toPosix(path.relative(this.root, abs));
+    const writeAt = this.recentWrites.get(rel);
+    if (writeAt && Date.now() - writeAt < 2500) {
+      this.recentWrites.delete(rel);
+      return;
+    }
+    if (rel.startsWith(\`\${MAPS_DIR}/maps/\`) && rel.endsWith('.vmap.yaml')) {
+      const id = mapIdFromFile(rel);
+      this.schedule(\`map:\${id}\`, 120, () => this.onMapFileChanged(id, rel));
+    } else if (rel.startsWith(\`\${MAPS_DIR}/layouts/\`)) {
+      this.sendAll('layout.updated', { path: rel });
+    }
+  }
+
+  private async tryRebase(id: string, ops: PatchOp[], previousMap: VibeMap, baseRev?: string) {
+    const current = readMapContent(this.project, id);
+    const parsed = parseMapContent(current.content, mapFileFromId(id), id);
+    if (!parsed.map) return null;
+    const changed = diffMaps(id, previousMap, parsed.map, baseRev ?? '', current.rev);
+    const touched = new Set<string>();
+    for (const op of ops) {
+      if (op.op === 'update_node' || op.op === 'remove_node' || op.op === 'rename_node') touched.add(op.id);
+      if (op.op === 'update_edge' || op.op === 'remove_edge') touched.add(op.id);
+      if (op.op === 'add_edge') { touched.add(op.edge.from); touched.add(op.edge.to); }
+    }
+    const conflictIds = new Set<string>([
+      ...changed.added.map((n) => n.id), ...changed.removed.map((n) => n.id), ...changed.modified.map((n) => n.id),
+    ]);
+    for (const id2 of touched) if (conflictIds.has(id2)) return null;
+    return await applyOpsToFile(this.project, id, ops, { origin: 'human', newNodeStatus: this.project.config.editing.newNodeStatus });
+  }`,
+            callouts: [
+              '<strong>Last-good resilience:</strong> If an agent writes invalid YAML to disk, <code>onMapFileChanged</code> keeps the previous valid <code>MapRuntime</code> in memory, flags <code>stale: true</code>, and broadcasts <code>map.error</code>.',
+              '<strong>2 MB request cap:</strong> <code>readBody</code> rejects oversized JSON payloads with HTTP 413.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-viewer',
+        title: '9. React 19 Viewer (viewer/src/)',
+        layer: 'viewer',
+        items: [
+          {
+            path: 'viewer/src/main.tsx',
+            badge: 'viewer',
+            exports: 'Root',
+            what: 'Mounts the React 19 application, manages light/dark interface theme persistence in <code>localStorage["vibemap:theme-mode"]</code>, listens for <code>vibemap:theme-change</code> events from Settings, and wraps <code>&lt;App /&gt;</code> in Astryx <code>&lt;Theme&gt;</code>.',
+            connects: 'Loaded by <code>viewer/index.html</code>.',
+            fileHeader: 'viewer/src/main.tsx (lines 8–37)',
+            code: `export function Root(): React.ReactElement {
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('vibemap:theme-mode');
+    if (saved === 'dark' || saved === 'light') return saved;
+    return 'light';
+  });
+  useEffect(() => {
+    localStorage.setItem('vibemap:theme-mode', themeMode);
+    document.documentElement.setAttribute('data-theme', themeMode);
+    document.documentElement.style.colorScheme = themeMode;
+  }, [themeMode]);
+  return (
+    <Theme theme={vibemapTheme} mode={themeMode}>
+      <App themeMode={themeMode} onThemeChange={setThemeMode} />
+    </Theme>
+  );
+}`,
+            callouts: [
+              '<strong>Default light mode:</strong> Respects persisted preference and syncs <code>colorScheme</code> so native scrollbars match.'
+            ]
+          },
+          {
+            path: 'viewer/src/theme.ts & styles.css',
+            badge: 'viewer',
+            exports: 'vibemapTheme, CSS token layer',
+            what: '<code>theme.ts</code> extends <code>@astryxdesign/theme-neutral</code> with light/dark token pairs so Astryx primitives match the hand-written layout and canvas CSS tokens in <code>styles.css</code>.',
+            connects: 'Imported by <code>viewer/src/main.tsx</code>.',
+            fileHeader: 'viewer/src/theme.ts (lines 9–25)',
+            code: `export const vibemapTheme = defineTheme({
+  name: 'vibemap',
+  extends: neutralTheme,
+  tokens: {
+    '--color-accent': ['#1668b3', '#6bb4f0'],
+    '--color-accent-muted': ['#eaf2fa', '#152b3c'],
+    '--color-background-body': ['#f6f7f9', '#101418'],
+    '--color-background-surface': ['#ffffff', '#161b21'],
+    '--color-background-card': ['#ffffff', '#161b21'],
+    '--color-background-popover': ['#ffffff', '#1c2229'],
+    '--color-background-muted': ['#f3f5f7', '#1c2229'],
+  },
+});`,
+            callouts: [
+              '<strong>Coordinated palettes:</strong> Each tuple encodes <code>[lightValue, darkValue]</code>.'
+            ]
+          },
+          {
+            path: 'viewer/src/api.ts',
+            badge: 'viewer',
+            exports: 'api, boot, connectEvents, ApiError',
+            what: 'Extracts the session token from <code>window.__VIBEMAP__</code>, URL query, or <code>localStorage</code>, wraps all REST calls with <code>x-vibemap-token</code>, and manages WebSocket auto-reconnect (exponential backoff 500ms &rarr; 10s, max 6 retries).',
+            connects: 'Imported by <code>App.tsx</code>, <code>Inspector.tsx</code>, <code>Panels.tsx</code>, and <code>Modals.tsx</code>.',
+            fileHeader: 'viewer/src/api.ts (lines 33–39 & 221–244)',
+            code: `const queryToken = new URLSearchParams(window.location.search).get('token');
+export const boot: BootInfo = window.__VIBEMAP__ ?? {
+  token: queryToken ?? localStorage.getItem('vibemap-token') ?? '',
+  mode: 'dev',
+};
+if (boot.token) localStorage.setItem('vibemap-token', boot.token);
+
+socket.onclose = () => {
+  onStatus('offline');
+  if (closed) return;
+  retry = Math.min(retry + 1, 6);
+  timer = window.setTimeout(open, Math.min(10_000, 500 * 2 ** retry));
+};`,
+            callouts: [
+              '<strong>Dev vs prod boot:</strong> In production <code>server.ts</code> injects <code>window.__VIBEMAP__</code> into HTML; in Vite HMR dev mode, passing <code>?token=...</code> once caches it in <code>localStorage</code>.'
+            ]
+          },
+          {
+            path: 'viewer/src/util.ts',
+            badge: 'viewer',
+            exports: 'classNames, relativeTime, formatDate, copyText, mapFolder, mapLeaf, parseBodySections, shortPath, promptForFile',
+            what: 'Pure UI utilities for relative timestamps, clipboard copying, folder/leaf splitting of hierarchical map IDs, parsing <code>## Heading</code> sections from change entries, and truncating long file paths.',
+            connects: 'Used by <code>App.tsx</code>, <code>Sidebar.tsx</code>, <code>Inspector.tsx</code>, <code>Panels.tsx</code>, and <code>Modals.tsx</code>.',
+            fileHeader: 'viewer/src/util.ts (lines 63–84)',
+            code: `export function parseBodySections(body: string): BodySection[] {
+  const sections: BodySection[] = [];
+  const lines = body.split('\\n');
+  let heading = '';
+  let buffer: string[] = [];
+  const push = (): void => {
+    if (!heading && !buffer.join('').trim()) return;
+    sections.push({ heading: heading || 'Summary', body: buffer.join('\\n').trim() });
+  };
+  for (const line of lines) {
+    const match = line.match(/^##\\s+(.+)$/);
+    if (match) { push(); heading = match[1]!.trim(); buffer = []; }
+    else { buffer.push(line); }
+  }
+  push();
+  return sections;
+}`,
+            callouts: [
+              '<strong>Structured change rendering:</strong> Splits Markdown change logs into What/Why/How/Watch-out cards in <code>ChangesPanel</code>.'
+            ]
+          },
+          {
+            path: 'viewer/src/App.tsx',
+            badge: 'viewer',
+            exports: 'App',
+            what: 'Top-level application coordinator holding 30+ state slices, live WebSocket handlers with echo suppression, keyboard shortcuts (<code>Cmd+K</code>, <code>g m/c/t/p/n/v</code>, <code>e</code>, <code>b</code>, <code>f</code>, <code>[</code>/<code>]</code>), memoized browser-side <code>layoutMap()</code> calls, diff ghost generation, walkthrough timer, and debounced layout persistence.',
+            connects: 'Composes <code>TopBar</code>, <code>Sidebar</code>, <code>MapCanvas</code>, <code>Inspector</code>, all <code>Panels</code>, and all <code>Modals</code>.',
+            fileHeader: 'viewer/src/App.tsx (lines 373–387 & 460–470)',
+            code: `if (event.type === 'map.changed') {
+  const id = data.id as string;
+  if (id === selectedMapRef.current && Date.now() - lastOwnOp.current > 1600) {
+    if (modeRef.current === 'edit' && detailRef.current) {
+      void api.map(id).then((next) => setPendingDetail({ detail: next, message: 'The map changed on disk while you were editing.' }));
+    } else {
+      void loadDetail(id, { force: true, quiet: true });
+    }
+  }
+}
+
+const activeLayout = useMemo(() => {
+  if (!activeMap || !theme) return null;
+  return layoutMap(activeMap, theme, {
+    sidecar: historical ? null : sidecar,
+    previous: previousLayouts.current[\`\${detail?.id ?? ''}:\${historical?.rev ?? ''}\`] ?? null,
+  });
+}, [activeMap, theme, sidecar, historical, detail?.id]);`,
+            callouts: [
+              '<strong>Ref mirrors for closures:</strong> <code>detailRef</code>, <code>modeRef</code>, and <code>selectedMapRef</code> keep WebSocket and keyboard handlers reading fresh state without re-subscribing.',
+              '<strong>Client-side layout:</strong> Running <code>layoutMap()</code> inside <code>useMemo</code> makes drag-to-pin feel instantaneous while <code>saveLayout</code> debounces 320ms to disk.'
+            ]
+          },
+          {
+            path: 'viewer/src/canvas/palette.ts',
+            badge: 'viewer',
+            exports: 'fillForKindToken, strokeForEvidence, markerFill',
+            what: 'Maps node kinds and evidence statuses (<code>verified</code>, <code>declared</code>, <code>stale</code>, <code>planned</code>) to CSS custom-property tokens rather than static hex colors so the SVG canvas switches cleanly between light and dark mode.',
+            connects: 'Imported by <code>viewer/src/canvas/MapCanvas.tsx</code>.',
+            fileHeader: 'viewer/src/canvas/palette.ts (lines 35–41)',
+            code: `export function strokeForEvidence(status: EvidenceState, planned: boolean, kind: string): { stroke: string; dash?: string; opacity: number } {
+  if (status === 'stale') return { stroke: 'var(--cnv-stale)', opacity: 1 };
+  if (status === 'declared') return { stroke: 'var(--cnv-declared)', dash: '4 3', opacity: 1 };
+  if (planned) return { stroke: 'var(--cnv-declared)', dash: '6 4', opacity: 0.7 };
+  if (kind === 'external') return { stroke: 'var(--cnv-declared)', dash: '6 4', opacity: 1 };
+  return { stroke: 'var(--cnv-node-stroke)', opacity: 1 };
+}`,
+            callouts: [
+              '<strong>Visual evidence encoding:</strong> Unverified/declared nodes get a short dash, planned nodes drop to 70% opacity, and stale nodes turn red.'
+            ]
+          },
+          {
+            path: 'viewer/src/canvas/MapCanvas.tsx',
+            badge: 'viewer',
+            exports: 'MapCanvas',
+            what: 'Renders Graph, Sequence, ERD, and read-only Mermaid diagrams as interactive SVG. Implements wheel zoom around pointer, background panning, drag-to-pin nodes and sticky notes, 70% minimum readability floor on fit, hover tooltips, diff ghosts, and focus dimming during walkthroughs.',
+            connects: 'Rendered inside <code>App.tsx</code>; imports <code>@core/layout</code> types, <code>@core/theme</code>, and <code>@core/geometry</code>.',
+            fileHeader: 'viewer/src/canvas/MapCanvas.tsx (lines 302–326 & 359–371)',
+            code: `const naturalZoom = Math.min((rect.width - 72) / Math.max(1, layout.width), (rect.height - 72) / Math.max(1, layout.height));
+const shouldApplyFloor = !ignoreFloor && naturalZoom < 0.7;
+const zoom = shouldApplyFloor ? Math.max(0.7, Math.min(1.2, naturalZoom)) : Math.max(0.2, Math.min(1.2, naturalZoom));
+
+if (shouldApplyFloor) {
+  let rootNode: { x: number; y: number; w: number; h: number } | undefined;
+  if (layout.type === 'graph' && layout.nodes.length > 0) rootNode = layout.nodes[0];
+  else if (layout.type === 'erd' && layout.entities.length > 0) rootNode = layout.entities[0];
+  else if (layout.type === 'sequence' && layout.participants.length > 0) rootNode = layout.participants[0];
+  if (rootNode) {
+    setViewport({ zoom, x: rect.width / 2 - (rootNode.x + rootNode.w / 2) * zoom, y: rect.height / 2 - (rootNode.y + rootNode.h / 2) * zoom });
+  }
+}
+
+const nextZoom = Math.max(0.2, Math.min(2.6, current.zoom * Math.exp(-event.deltaY * 0.0014)));
+const worldX = (px - current.x) / current.zoom;
+const worldY = (py - current.y) / current.zoom;
+const next = { zoom: nextZoom, x: px - worldX * nextZoom, y: py - worldY * nextZoom };`,
+            callouts: [
+              '<strong>Readability floor:</strong> Large maps never shrink below 70% zoom on open; instead, the viewport centers the root node and offers a <em>Show the whole map</em> pill.'
+            ]
+          },
+          {
+            path: 'viewer/src/components/TopBar.tsx',
+            badge: 'viewer',
+            exports: 'TopBar',
+            what: 'Renders the persistent 56px top chrome: brand/map subtitle, 6 section tabs, search trigger, validation popover, live WebSocket connection status, Beginner switch, View/Edit segmented toggle, Export popover, refresh, shortcuts, and settings.',
+            connects: 'Rendered by <code>App.tsx</code>.',
+            fileHeader: 'viewer/src/components/TopBar.tsx (lines 70–74 & 127–130)',
+            code: `  const errors = check?.errors.length ?? 0;
+  const warnings = check?.warnings.length ?? 0;
+  const statusLabel = errors ? \`\${errors} error\${errors === 1 ? '' : 's'}\` : warnings ? \`\${warnings} warning\${warnings === 1 ? '' : 's'}\` : 'All checks pass';
+  const statusTone = errors ? 'has-errors' : warnings ? 'has-warnings' : 'is-ok';
+
+        <SegmentedControl label="Mode" value={mode} onChange={(val) => onMode(val as 'view' | 'edit')} size="sm">
+          <SegmentedControlItem value="view" label="View" />
+          <SegmentedControlItem value="edit" label="Edit" />
+        </SegmentedControl>`,
+            callouts: [
+              '<strong>Validation pill:</strong> Gives instant error/warning counts and opens the Problems bottom drawer in two clicks.'
+            ]
+          },
+          {
+            path: 'viewer/src/components/Sidebar.tsx',
+            badge: 'viewer',
+            exports: 'Sidebar',
+            what: 'Groups maps by folder into an ARIA tree, filters by ID/title/summary, shows map type icons, node counts, error/warning badges, drift/stale dots, and displays overall codebase coverage.',
+            connects: 'Rendered by <code>App.tsx</code>.',
+            fileHeader: 'viewer/src/components/Sidebar.tsx (lines 38–47)',
+            code: `const groups = useMemo(() => {
+  const map = new Map<string, MapSummary[]>();
+  for (const item of filtered) {
+    const folder = mapFolder(item.id);
+    const bucket = map.get(folder) ?? [];
+    bucket.push(item);
+    map.set(folder, bucket);
+  }
+  return [...map.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+}, [filtered]);`,
+            callouts: [
+              '<strong>Root-first sort:</strong> Top-level maps like <code>00-overview</code> always stay pinned above folder groups.'
+            ]
+          },
+          {
+            path: 'viewer/src/components/Inspector.tsx',
+            badge: 'viewer',
+            exports: 'Inspector',
+            what: 'Context-sensitive right panel: shows map summary + accessible node list when nothing is selected, node details + inline code Peek (<code>/api/code</code>) + incoming/outgoing connections + Ask Agent prompt in View mode, and an editing form that auto-locks on save in Edit mode.',
+            connects: 'Rendered on the Maps tab when <code>!inspectorCollapsed</code>.',
+            fileHeader: 'viewer/src/components/Inspector.tsx (lines 253–277)',
+            code: `const cleanRefs: CodeRef[] = refs
+  .filter((ref) => ref.path.trim())
+  .map((ref) => {
+    const path = ref.path.trim().replace(/\\\\/g, '/');
+    const existing = (node.refs ?? []).find((c) => c.path === path && (c.symbol ?? '') === ref.symbol.trim());
+    return { path, ...(ref.symbol.trim() ? { symbol: ref.symbol.trim() } : {}), ...(existing?.lines ? { lines: existing.lines } : {}) };
+  });
+await onUpdateNode(node.id, next);`,
+            callouts: [
+              '<strong>Line-range preservation:</strong> Editing a ref’s path/symbol preserves its existing <code>lines</code> tuple if unchanged.'
+            ]
+          },
+          {
+            path: 'viewer/src/components/Panels.tsx',
+            badge: 'viewer',
+            exports: 'ChangesPanel, TimelinePanel, PhasesPanel, NotesPanel, CoveragePanel, ProblemsPanel, ActivityPanel',
+            what: 'Implements all 5 non-canvas section pages plus the 2 bottom drawer panels (<code>Problems</code> and <code>Activity</code>). Includes a custom Markdown parser in <code>NotesPanel</code> that turns <code>[[map#node]]</code> wiki links into clickable navigation buttons.',
+            connects: 'Rendered in <code>App.tsx</code> according to active <code>tab</code> or <code>bottom</code> state.',
+            fileHeader: 'viewer/src/components/Panels.tsx (lines 328–355)',
+            code: `function inline(text: string, onOpenNode: (map: string, node: string) => void): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  const regex = /(\\[\\[([^\\]]+)\\]\\])|\`([^\`]+)\`|\\*\\*([^*]+)\\*\\*/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let index = 0;
+  while ((match = regex.exec(text))) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    if (match[2]) {
+      const [map, node] = match[2].split('#');
+      if (node && map) {
+        parts.push(
+          <button key={\`link-\${index++}\`} type="button" className="inline-link" onClick={() => onOpenNode(map, node)}>
+            {match[2]}
+          </button>,
+        );
+      } else {
+        parts.push(<code key={\`wikilink-\${index++}\`}>{match[2]}</code>);
+      }
+    } else if (match[3]) {
+      parts.push(<code key={\`code-\${index++}\`}>{match[3]}</code>);
+    } else if (match[4]) {
+      parts.push(<strong key={\`strong-\${index++}\`}>{match[4]}</strong>);
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}`,
+            callouts: [
+              '<strong>Zero-dependency Markdown:</strong> Custom block + inline parser handles headings, lists, code fences, bold, inline code, and wiki links.'
+            ]
+          },
+          {
+            path: 'viewer/src/components/Modals.tsx',
+            badge: 'viewer',
+            exports: 'NewMapModal, AddNodeModal, EdgeModal, StickyModal, SettingsModal, ShortcutsModal, TourModal, PromptModal, SearchModal',
+            what: 'Implements all 9 modal dialogs in the viewer, from creating maps/nodes/edges/stickies and switching light/dark theme in Settings to the 5-step onboarding tour and unified <code>CommandPalette</code> search.',
+            connects: 'Rendered conditionally from <code>App.tsx</code> <code>modal</code> union state.',
+            fileHeader: 'viewer/src/components/Modals.tsx (lines 490–512)',
+            code: `const searchSource = useMemo<SearchSource<SearchableItem<SearchResult>>>(() => ({
+  search: async (query: string) => {
+    if (!query.trim()) return [];
+    const value = await api.search(query);
+    return value.results.map((result) => {
+      const id = \`\${result.type}-\${result.id}\`;
+      itemsMap.current.set(id, result);
+      return { id, label: result.label, auxiliaryData: result };
+    });
+  },
+  bootstrap: () => [],
+}), []);`,
+            callouts: [
+              '<strong>Unified search:</strong> Queries maps, nodes, change entries, and notes in one <code>Cmd/Ctrl+K</code> palette.'
+            ]
+          },
+          {
+            path: 'viewer/src/components/ui.tsx & icons.tsx',
+            badge: 'viewer',
+            exports: 'Modal, Badge, Spinner, EmptyState, Toast, ProgressBar, Icon, mapTypeIcon, VisuCodeMark',
+            what: '<code>ui.tsx</code> wraps Astryx <code>Dialog</code> and <code>ProgressBar</code> with VisuCode’s semantic tone vocabulary. <code>icons.tsx</code> provides 41 hand-authored 24x24 Lucide-style stroke icons and the brand mark with zero external icon dependency.',
+            connects: 'Shared across every component under <code>viewer/src/</code>.',
+            fileHeader: 'viewer/src/components/ui.tsx (lines 114–121)',
+            code: `export function ProgressBar({ percent, tone = 'info' }: { percent: number; tone?: 'info' | 'warn' | 'error' | 'ok' }): React.ReactElement {
+  const variant = tone === 'ok' ? 'success' : tone === 'warn' ? 'warning' : tone === 'error' ? 'error' : 'accent';
+  return (
+    <div className="progress-wrap">
+      <AstryxProgressBar value={Math.min(100, Math.max(0, percent))} max={100} label="Progress" isLabelHidden variant={variant} />
+    </div>
+  );
+}`,
+            callouts: [
+              '<strong>Zero-emoji UI:</strong> Using inline SVG geometry ensures icons render identically across Windows, macOS, and Linux.'
+            ]
+          }
+        ]
+      },
+      {
+        id: 'grp-tests',
+        title: '10. Test Suites & Fixtures (test/, fixtures/)',
+        layer: 'tests',
+        items: [
+          {
+            path: 'test/*.test.ts & test/layout/*.test.ts',
+            badge: 'core',
+            exports: '20 Vitest suites + test/helpers.ts + 6 layout fixture maps',
+            what: 'Exercises schema validation, density rules (<code>W120–W127</code>), comment-preserving atomic ops, human locks, incremental scanner + secret skipping, monorepo git history, HTTP/WS server security + rebase, and 200-seed property fuzzing in <code>acceptance.test.ts</code> asserting 0 hard layout violations.',
+            connects: 'Executed via <code>npm test</code> (Vitest, sequential node environment) and GitHub Actions CI across Ubuntu, macOS, and Windows.',
+            fileHeader: 'test/layout/acceptance.test.ts (lines 215–250)',
+            code: `it('evaluates invariants across 200 fuzzed graphs', () => {
+  let totalViolations = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const graph = makeFuzzedGraph(seed);
+    const layout = layoutMap(graph, theme);
+    if (layout.type !== 'graph') continue;
+    const q = layoutQuality(layout, theme);
+    totalViolations +=
+      q.nodeOverlaps + q.groupOverlaps + q.groupMarginViolations +
+      q.groupContainmentViolations + q.edgeNodeCrossings +
+      q.labelOverlaps + q.portViolations;
+  }
+  expect(totalViolations).toBe(0);
+});`,
+            callouts: [
+              '<strong>Property-based layout guarantee:</strong> Deterministic PRNG (<code>mulberry32</code>) generates 3–30 node grouped/cyclic graphs in all 4 directions and requires zero violations.'
+            ]
+          }
+        ]
+      }
+    ];
+
+    const rootEl = document.getElementById('componentsRoot');
+
+    // Single-pass safe syntax highlighter (tokenizes raw text before HTML escaping)
+    function highlightCode(raw) {
+      const tokenRe = /(\/\/[^\n]*)|('[^'\n]*'|"[^"\n]*"|`[^`\n]*`)|\b(import|export|from|function|async|await|return|const|let|type|interface|if|else|for|of|in|throw|new|try|catch|finally|continue|break|true|false|null|undefined|as|void|switch|case|default)\b|\b(VibeMap|VibeNode|VibeEdge|ProjectConfig|Theme|PatchOp|Facts|LayoutResult|MapDetail|Project|NodeEvidence|RefEvidence|GraphMap|SequenceMap|ErdMap|MermaidMap|MapLayoutSidecar|CheckReport|LayoutEngine|LayoutQualityMetrics|CodeRef|Phase|OpsError|RevisionConflictError|AgentTarget|InitOptions|InitResult|BootstrapInfo|InspectReport|ExportFormat|StaticExportResult|EjectResult|DoctorCheck|NodeShape|BodySection|MapSummary|SearchResult)\b|\b(\d+(?:_\d+)*(?:\.\d+)?)\b/g;
+      let out = '';
+      let last = 0;
+      let match;
+      while ((match = tokenRe.exec(raw)) !== null) {
+        if (match.index > last) out += escapeHtml(raw.slice(last, match.index));
+        const text = escapeHtml(match[0]);
+        if (match[1]) out += `<span class="tok-cmt">${text}</span>`;
+        else if (match[2]) out += `<span class="tok-str">${text}</span>`;
+        else if (match[3]) out += `<span class="tok-kw">${text}</span>`;
+        else if (match[4]) out += `<span class="tok-type">${text}</span>`;
+        else if (match[5]) out += `<span class="tok-num">${text}</span>`;
+        last = tokenRe.lastIndex;
+      }
+      if (last < raw.length) out += escapeHtml(raw.slice(last));
+      return out;
+    }
+
+    function buildComponents() {
+      rootEl.innerHTML = '';
+      COMPONENT_GROUPS.forEach(group => {
+        const grp = document.createElement('div');
+        grp.className = 'comp-group';
+        grp.id = group.id;
+        grp.dataset.layer = group.layer;
+
+        const title = document.createElement('h3');
+        title.className = 'comp-group-title';
+        title.textContent = group.title;
+        grp.appendChild(title);
+
+        group.items.forEach(item => {
+          const card = document.createElement('article');
+          card.className = 'comp-card';
+          card.dataset.layer = group.layer;
+          card.dataset.search = `${item.path} ${item.exports} ${item.what} ${item.connects}`.toLowerCase();
+
+          const head = document.createElement('div');
+          head.className = 'comp-head';
+          head.innerHTML = `
+            <div class="comp-title-row">
+              <span class="comp-path">${escapeHtml(item.path)}</span>
+              <span class="badge ${item.badge}">${escapeHtml(group.layer)}</span>
+              <span class="nav-count">${escapeHtml(item.exports)}</span>
+            </div>
+            <span class="comp-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span>
+          `;
+          head.addEventListener('click', () => card.classList.toggle('collapsed'));
+
+          const body = document.createElement('div');
+          body.className = 'comp-body';
+
+          const meta = document.createElement('div');
+          meta.className = 'comp-meta-grid';
+          meta.innerHTML = `
+            <div><div class="meta-label">What it does &amp; why it exists</div><p class="meta-text">${item.what}</p></div>
+            <div><div class="meta-label">How it connects</div><p class="meta-text">${item.connects}</p></div>
+          `;
+          body.appendChild(meta);
+
+          const codeBlock = document.createElement('div');
+          codeBlock.className = 'code-block';
+
+          const codeHead = document.createElement('div');
+          codeHead.className = 'code-head';
+          codeHead.innerHTML = `<span class="code-file">${escapeHtml(item.fileHeader)}</span>`;
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'copy-btn';
+          copyBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span>';
+          copyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(item.code).then(() => {
+                copyBtn.classList.add('copied');
+                copyBtn.querySelector('span').textContent = 'Copied';
+                setTimeout(() => {
+                  copyBtn.classList.remove('copied');
+                  copyBtn.querySelector('span').textContent = 'Copy';
+                }, 1500);
+              }).catch(() => {});
+            }
+          });
+          codeHead.appendChild(copyBtn);
+          codeBlock.appendChild(codeHead);
+
+          const pre = document.createElement('pre');
+          pre.className = 'code-pre';
+          pre.innerHTML = highlightCode(item.code);
+          codeBlock.appendChild(pre);
+          body.appendChild(codeBlock);
+
+          if (item.callouts && item.callouts.length) {
+            const ul = document.createElement('ul');
+            ul.className = 'callouts';
+            item.callouts.forEach(c => {
+              const li = document.createElement('li');
+              li.innerHTML = c;
+              ul.appendChild(li);
+            });
+            body.appendChild(ul);
+          }
+
+          card.appendChild(head);
+          card.appendChild(body);
+          grp.appendChild(card);
+        });
+        rootEl.appendChild(grp);
+      });
+    }
+
+    buildComponents();
+
+    // =========================================================================
+    // 5. Layer Filtering, Global Search, Collapse All & Scroll Spy
+    // =========================================================================
+    let activeLayer = 'all';
+    const searchInput = document.getElementById('globalSearch');
+    const matchStatus = document.getElementById('matchStatus');
+
+    function applyFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      let visible = 0;
+      let total = 0;
+      document.querySelectorAll('.comp-group').forEach(grp => {
+        let groupVisible = 0;
+        grp.querySelectorAll('.comp-card').forEach(card => {
+          total++;
+          const layerMatch = activeLayer === 'all' || card.dataset.layer === activeLayer;
+          const textMatch = !q || card.dataset.search.includes(q);
+          const show = layerMatch && textMatch;
+          card.classList.toggle('hidden', !show);
+          if (show) {
+            visible++;
+            groupVisible++;
+            if (q) card.classList.remove('collapsed');
+          }
+        });
+        grp.style.display = groupVisible > 0 ? '' : 'none';
+      });
+      matchStatus.textContent = visible === total ? `Showing all ${total} module groups` : `Showing ${visible} of ${total} module groups`;
+    }
+
+    document.querySelectorAll('.filter-bar .pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.filter-bar .pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        activeLayer = pill.dataset.layer;
+        applyFilters();
+      });
+    });
+
+    searchInput.addEventListener('input', () => {
+      applyFilters();
+      if (searchInput.value.trim()) {
+        const firstVisible = document.querySelector('.comp-card:not(.hidden)');
+        if (firstVisible && window.scrollY < 400) {
+          // keep user scroll position unless searching from very top
+        }
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement !== searchInput && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    let allCollapsed = false;
+    const toggleAllBtn = document.getElementById('toggleAllBtn');
+    toggleAllBtn.addEventListener('click', () => {
+      allCollapsed = !allCollapsed;
+      document.querySelectorAll('.comp-card').forEach(c => c.classList.toggle('collapsed', allCollapsed));
+      toggleAllBtn.textContent = allCollapsed ? 'Expand all' : 'Collapse all';
+    });
+
+    // Mobile drawer
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('menuBtn').addEventListener('click', () => sidebar.classList.toggle('open'));
+    sidebar.querySelectorAll('a').forEach(a => a.addEventListener('click', () => sidebar.classList.remove('open')));
+
+    // Active section highlight
+    const navLinks = Array.from(document.querySelectorAll('.sidebar .nav-link'));
+    const targets = navLinks.map(l => document.querySelector(l.getAttribute('href'))).filter(Boolean);
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = '#' + entry.target.id;
+          navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === id));
+        }
+      }
+    }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+    targets.forEach(t => observer.observe(t));
+  </script>
+</body>
+</html>

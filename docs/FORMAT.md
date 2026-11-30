@@ -13,14 +13,16 @@ title: Login flow
 level: feature        # overview | feature | detail
 type: graph           # graph | sequence | erd | mermaid
 summary: One sentence ending in a period.
-direction: right      # right | left | up | down (graph only)
+direction: right      # right | down | left | up (graph only)
 ```
 
 Optional: `phase`, `tags`, `notes`, `walkthrough`, `groups`, `participants`,
 `steps`, `fragments`, `entities`, `relations`, `source`.
 
-`level` drives caps: overview 25 nodes / 3 edges per node, feature 30/5, detail
-36/8. Above 36 nodes is a validator error.
+`level` drives caps: overview 9 soft / 12 hard nodes, feature 10 soft / 16 hard,
+detail 16 soft / 20 hard. Above a level hard cap is an error (`E017`), above 30
+nodes is an error (`E015`), and more than max 2 edges per node is an error
+(`E018`).
 
 ## Graph nodes
 
@@ -42,11 +44,13 @@ nodes:
     drill: auth/login-flow
 ```
 
-- Node kinds: `service`, `api`, `database`, `cache`, `queue`, `external`, `ui`,
-  `data`, `module`, `config`, `process`, `actor`, `note`.
-- Statuses: `built`, `partial`, `planned`, `deprecated`. Only `built`/`partial`
-  require refs; `actor` and `external` may omit them.
-- `id` matches `^[a-z][a-z0-9-]*$` and is unique per map; reserved ids are blocked.
+- Node kinds: `ui`, `page`, `component`, `api`, `service`, `module`, `function`,
+  `file`, `database`, `queue`, `cache`, `storage`, `external`, `actor`,
+  `decision`, `process`, `config`, `note`, `custom`.
+- Statuses: `planned`, `built`, `deprecated`.
+- Refs: required for every kind except `external`, `actor`, `decision`, `note` and
+  `custom`, unless the status is `planned`.
+- `id` matches `^[a-z][a-z0-9-]{0,47}$` and is unique per map; reserved ids are blocked.
 - `refs[].path` is project-relative, no `..`, and must exist. A symbol must exist
   in the scanned TS/Python facts for that path.
 - `lines` are optional and must be a `[start, end]` pair.
@@ -61,7 +65,7 @@ edges:
     kind: calls
 ```
 
-Kinds: `calls`, `reads`, `writes`, `imports`, `data`, `event`, `depends`,
+Edge kinds: `calls`, `reads`, `writes`, `imports`, `data`, `event`, `depends`,
 `returns`, `flow`, `contains`.
 
 Groups are visual boundaries:
@@ -70,8 +74,10 @@ Groups are visual boundaries:
 groups:
   - id: backend
     label: Server
-    kind: boundary     # boundary | subsystem | trust
+    kind: boundary     # boundary | layer | team
 ```
+
+- Group kinds: `boundary`, `layer`, `team`.
 
 ## Sequence and ERD
 
@@ -79,9 +85,11 @@ Sequence maps use `participants` (`id`, `label`, `kind`), `steps` (`from`, `to`,
 `label`, `kind`: `call`/`return`/`async`/`note`) and optional `fragments`
 (`kind`: `alt`/`opt`/`loop`/`par`, `from_step`, `to_step`).
 
-ERD maps use `entities` with `fields` (`name`, `type`, `key`: `pk`/`fk`/
-`unique`/`bool`, `nullable`, `default`) and `relations` (`from`, `to`, one of
-`card`: `1-1`/`1..n`/`n..1`/`n..n`, optional `label`).
+ERD maps use `entities` with `fields` (`name`, `type`, `key`: `pk`/`fk`/`unique`,
+optional `ref` such as `users.id`) and `relations` (`from`, `to`, optional
+`card` and `label`).
+
+- Cardinalities: `1..1`, `1..n`, `n..1`, `n..n`.
 
 Mermaid maps store `source` and require the first token to be a supported
 Mermaid diagram type.
