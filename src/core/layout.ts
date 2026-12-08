@@ -1005,7 +1005,8 @@ function aStarGrid(
   endPt: { x: number; y: number },
   gridX: number[],
   gridY: number[],
-  obstacles: ObstacleBox[]
+  obstacles: ObstacleBox[],
+  highCostZones: ObstacleBox[] = []
 ): Array<{ x: number; y: number }> {
   let startIx = 0;
   let minStartDist = Infinity;
@@ -1089,7 +1090,13 @@ function aStarGrid(
 
       const segLen = Math.abs(vx - ux) + Math.abs(vy - uy);
       const isTurn = dir[u] !== 0 && dir[u] !== nb.moveDir ? 80 : 0;
-      const gScore = uDist + segLen + isTurn;
+      let zonePenalty = 0;
+      for (let z = 0; z < highCostZones.length; z++) {
+        if (segmentHitsBox(p1, p2, highCostZones[z]!)) {
+          zonePenalty += 2000;
+        }
+      }
+      const gScore = uDist + segLen + isTurn + zonePenalty;
 
       if (gScore < dist[vid]!) {
         dist[vid] = gScore;
@@ -1132,51 +1139,44 @@ function routeBetweenPoints(
   endStub: { x: number; y: number },
   obstacles: ObstacleBox[],
   gridX: number[],
-  gridY: number[]
+  gridY: number[],
+  horizontal: boolean,
+  highCostZones: ObstacleBox[] = []
 ): Array<{ x: number; y: number }> {
-  const isClear = (pts: Array<{ x: number; y: number }>): boolean => {
+  const hitsAny = (pts: Array<{ x: number; y: number }>, boxes: ObstacleBox[]): boolean => {
     for (let i = 0; i < pts.length - 1; i++) {
-      for (const obs of obstacles) {
-        if (segmentHitsBox(pts[i]!, pts[i + 1]!, obs)) return false;
+      for (const box of boxes) {
+        if (segmentHitsBox(pts[i]!, pts[i + 1]!, box)) return true;
       }
     }
-    return true;
+    return false;
   };
+  const isClear = (pts: Array<{ x: number; y: number }>): boolean =>
+    !hitsAny(pts, obstacles) && !hitsAny(pts, highCostZones);
 
-  // Straight line
-  if (Math.abs(startStub.x - endStub.x) < 1 || Math.abs(startStub.y - endStub.y) < 1) {
-    const cand = [pStart, startStub, endStub, pEnd];
-    if (isClear([pStart, startStub, endStub, pEnd])) return simplifyPolyline(cand);
-  }
-
-  // Z-bend with midX
   const midX = (startStub.x + endStub.x) / 2;
-  const candMidX = [pStart, startStub, { x: midX, y: startStub.y }, { x: midX, y: endStub.y }, endStub, pEnd];
-  if (isClear([pStart, startStub, { x: midX, y: startStub.y }, { x: midX, y: endStub.y }, endStub, pEnd])) {
-    return simplifyPolyline(candMidX);
-  }
-
-  // Z-bend with midY
   const midY = (startStub.y + endStub.y) / 2;
+  const candMidX = [pStart, startStub, { x: midX, y: startStub.y }, { x: midX, y: endStub.y }, endStub, pEnd];
   const candMidY = [pStart, startStub, { x: startStub.x, y: midY }, { x: endStub.x, y: midY }, endStub, pEnd];
-  if (isClear([pStart, startStub, { x: startStub.x, y: midY }, { x: endStub.x, y: midY }, endStub, pEnd])) {
-    return simplifyPolyline(candMidY);
-  }
-
-  // L-bend X-then-Y
   const candL1 = [pStart, startStub, { x: endStub.x, y: startStub.y }, endStub, pEnd];
-  if (isClear([pStart, startStub, { x: endStub.x, y: startStub.y }, endStub, pEnd])) {
-    return simplifyPolyline(candL1);
-  }
-
-  // L-bend Y-then-X
   const candL2 = [pStart, startStub, { x: startStub.x, y: endStub.y }, endStub, pEnd];
-  if (isClear([pStart, startStub, { x: startStub.x, y: endStub.y }, endStub, pEnd])) {
-    return simplifyPolyline(candL2);
+
+  const candidates: Array<Array<{ x: number; y: number }>> = [];
+  if (Math.abs(startStub.x - endStub.x) < 1 || Math.abs(startStub.y - endStub.y) < 1) {
+    candidates.push([pStart, startStub, endStub, pEnd]);
+  }
+  if (horizontal) {
+    candidates.push(candMidX, candMidY, candL1, candL2);
+  } else {
+    candidates.push(candMidY, candMidX, candL2, candL1);
   }
 
-  // A* search on grid
-  const subPath = aStarGrid(startStub, endStub, gridX, gridY, obstacles);
+  for (const cand of candidates) {
+    if (isClear(cand)) return simplifyPolyline(cand);
+  }
+
+  // A* search on grid (avoids hard obstacles, penalises foreign group borders)
+  const subPath = aStarGrid(startStub, endStub, gridX, gridY, obstacles, highCostZones);
   return simplifyPolyline([pStart, ...subPath, pEnd]);
 }
 
@@ -1367,10 +1367,30 @@ function routeAllEdges(
   }));
 
   const allBoxes = [...boxById.values()];
-  const minYAll = Math.min(...allBoxes.map((b) => b.y));
-  const maxYAll = Math.max(...allBoxes.map((b) => b.y + b.h));
-  const minXAll = Math.min(...allBoxes.map((b) => b.x));
-  const maxXAll = Math.max(...allBoxes.map((b) => b.x + b.w));
+  const padTop = theme.groupPad?.top ?? 44;
+  const groupZones = groups.map((g) => ({
+    group: g,
+    header: { id: `gh:${g.id}`, x: g.x, y: g.y, w: g.w, h: padTop } as ObstacleBox,
+    label: {
+      id: `gl:${g.id}`,
+      x: g.x + 14,
+      y: g.y + 8,
+      w: measureText(g.label, 13),
+      h: 18,
+    } as ObstacleBox,
+    border: { id: `gb:${g.id}`, x: g.x, y: g.y, w: g.w, h: g.h } as ObstacleBox,
+  }));
+  const isInGroup = (box: InternalBox, g: LayoutGroup): boolean =>
+    box.group === g.id ||
+    (box.x >= g.x - 1e-4 &&
+      box.x + box.w <= g.x + g.w + 1e-4 &&
+      box.y >= g.y - 1e-4 &&
+      box.y + box.h <= g.y + g.h + 1e-4);
+
+  const minYAll = Math.min(...allBoxes.map((b) => b.y), ...groups.map((g) => g.y));
+  const maxYAll = Math.max(...allBoxes.map((b) => b.y + b.h), ...groups.map((g) => g.y + g.h));
+  const minXAll = Math.min(...allBoxes.map((b) => b.x), ...groups.map((g) => g.x));
+  const maxXAll = Math.max(...allBoxes.map((b) => b.x + b.w), ...groups.map((g) => g.x + g.w));
 
   const getStub = (p: PortInfo, box: InternalBox): { x: number; y: number } => {
     const dist = 14;
@@ -1389,6 +1409,10 @@ function routeAllEdges(
   for (const obs of allObstacles) {
     rawGridX.push(obs.x - 12, obs.x + obs.w + 12);
     rawGridY.push(obs.y - 12, obs.y + obs.h + 12);
+  }
+  for (const gz of groupZones) {
+    rawGridX.push(gz.border.x - 14, gz.border.x + gz.border.w + 14);
+    rawGridY.push(gz.border.y - 14, gz.border.y + padTop + 2, gz.border.y + gz.border.h + 14);
   }
   for (const d of dummyNodes.values()) {
     rawGridX.push(d.x + 12);
@@ -1480,7 +1504,12 @@ function routeAllEdges(
     } else {
       const startStub = getStub(p.start, from);
       const endStub = getStub(p.end, to);
-      const obstacles = allObstacles.filter((o) => o.id !== from.id && o.id !== to.id);
+      const foreignGroups = groupZones.filter((gz) => !isInGroup(from, gz.group) && !isInGroup(to, gz.group));
+      const obstacles = [
+        ...allObstacles.filter((o) => o.id !== from.id && o.id !== to.id),
+        ...foreignGroups.flatMap((gz) => [gz.header, gz.label]),
+      ];
+      const highCostZones = foreignGroups.map((gz) => gz.border);
 
       polyline = routeBetweenPoints(
         p.start,
@@ -1489,7 +1518,9 @@ function routeAllEdges(
         endStub,
         obstacles,
         gridX,
-        gridY
+        gridY,
+        horizontal,
+        highCostZones
       );
 
       // Verify no segment crosses any obstacle; if so, perimeter fallback
@@ -1714,7 +1745,7 @@ function placeEdgeLabel(
       }
     }
     for (const g of groups) {
-      const header = { x: g.x, y: g.y, w: g.w, h: 44 };
+      const header = { x: g.x, y: g.y, w: g.w, h: theme.groupPad?.top ?? 44 };
       if (
         box.x < header.x + header.w &&
         box.x + box.w > header.x &&

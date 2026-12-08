@@ -502,7 +502,7 @@ function formatTable(rows: BenchRow[]): string {
 }
 
 function formatCompareTable(rows: BenchRow[], baselineById: Map<string, BenchRow>): string {
-  const headers = ['map', 'back', 'edgeX', 'edgeGrp', 'grpLbl', 'aspect', 'ms', 'score'];
+  const headers = ['map', 'back', 'edgeX', 'edgeGrp', 'grpLbl', 'bends', 'edgeLen', 'flowAspect', 'ms', 'score'];
   const pair = (a: string, b: string) => `${a} -> ${b}`;
 
   const data = rows.map((r) => {
@@ -514,7 +514,9 @@ function formatCompareTable(rows: BenchRow[], baselineById: Map<string, BenchRow
         String(r.quality.edgeCrossings),
         String(r.quality.edgeGroupCrossings),
         String(r.quality.groupLabelOverlaps),
-        r.quality.aspectRatio.toFixed(2),
+        String(r.quality.bends),
+        r.totalEdgeLength.toFixed(1),
+        flowAspect(r.direction, r.width, r.height).toFixed(2),
         r.ms.toFixed(1),
         r.score.toFixed(2),
       ];
@@ -525,6 +527,8 @@ function formatCompareTable(rows: BenchRow[], baselineById: Map<string, BenchRow
       pair(String(b.quality.edgeCrossings), String(r.quality.edgeCrossings)),
       pair(String(b.quality.edgeGroupCrossings), String(r.quality.edgeGroupCrossings)),
       pair(String(b.quality.groupLabelOverlaps), String(r.quality.groupLabelOverlaps)),
+      pair(String(b.quality.bends), String(r.quality.bends)),
+      pair(b.totalEdgeLength.toFixed(1), r.totalEdgeLength.toFixed(1)),
       pair(
         flowAspect(b.direction, b.width, b.height).toFixed(2),
         flowAspect(r.direction, r.width, r.height).toFixed(2),
@@ -534,11 +538,47 @@ function formatCompareTable(rows: BenchRow[], baselineById: Map<string, BenchRow
     ];
   });
 
+  const sumOf = (list: BenchRow[]) => ({
+    back: list.reduce((s, x) => s + x.backEdges, 0),
+    edgeX: list.reduce((s, x) => s + x.quality.edgeCrossings, 0),
+    edgeGrp: list.reduce((s, x) => s + x.quality.edgeGroupCrossings, 0),
+    grpLbl: list.reduce((s, x) => s + x.quality.groupLabelOverlaps, 0),
+    bends: list.reduce((s, x) => s + x.quality.bends, 0),
+    edgeLen: round(list.reduce((s, x) => s + x.totalEdgeLength, 0), 1),
+    ms: round(list.reduce((s, x) => s + x.ms, 0), 1),
+    score: round(list.reduce((s, x) => s + x.score, 0), 2),
+  });
+
+  const curSum = sumOf(rows);
+  const baseRows = rows.map((r) => baselineById.get(r.id)).filter((b): b is BenchRow => !!b);
+  if (baseRows.length === rows.length && rows.length > 0) {
+    const baseSum = sumOf(baseRows);
+    data.push([
+      'TOTAL',
+      pair(String(baseSum.back), String(curSum.back)),
+      pair(String(baseSum.edgeX), String(curSum.edgeX)),
+      pair(String(baseSum.edgeGrp), String(curSum.edgeGrp)),
+      pair(String(baseSum.grpLbl), String(curSum.grpLbl)),
+      pair(String(baseSum.bends), String(curSum.bends)),
+      pair(baseSum.edgeLen.toFixed(1), curSum.edgeLen.toFixed(1)),
+      '-',
+      pair(baseSum.ms.toFixed(1), curSum.ms.toFixed(1)),
+      pair(baseSum.score.toFixed(2), curSum.score.toFixed(2)),
+    ]);
+  }
+
   const widths = headers.map((h, i) => Math.max(h.length, ...data.map((row) => row[i]!.length)));
   const fmtRow = (cols: string[]) =>
     `| ${cols.map((c, i) => (i === 0 ? c.padEnd(widths[i]!) : c.padStart(widths[i]!))).join(' | ')} |`;
   const sep = `| ${widths.map((w) => '-'.repeat(w)).join(' | ')} |`;
   return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
+}
+
+function percentile95(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.ceil(0.95 * sorted.length) - 1;
+  return sorted[Math.max(0, Math.min(sorted.length - 1, idx))]!;
 }
 
 function main(): void {
@@ -603,9 +643,18 @@ function main(): void {
   };
 
   const baselinePath = path.join(process.cwd(), 'bench-baseline.json');
+  const phase2Path = path.join(process.cwd(), 'bench-phase2.json');
   const updateBaseline = process.argv.includes('--update-baseline') || !fs.existsSync(baselinePath);
   const outIdx = process.argv.indexOf('--out');
   const outFile = outIdx >= 0 && process.argv[outIdx + 1] ? path.resolve(process.argv[outIdx + 1]!) : null;
+  const cmpIdx = process.argv.indexOf('--compare');
+  const compareFile =
+    cmpIdx >= 0 && process.argv[cmpIdx + 1]
+      ? path.resolve(process.argv[cmpIdx + 1]!)
+      : fs.existsSync(phase2Path) && outFile !== phase2Path
+        ? phase2Path
+        : baselinePath;
+
   if (outFile) {
     fs.writeFileSync(outFile, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
     console.log(`Wrote results to ${outFile}`);
@@ -623,45 +672,48 @@ function main(): void {
     fs.writeFileSync(baselinePath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
     console.log(`Wrote baseline to ${baselinePath}`);
   } else {
-    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8')) as BenchReport;
-    const baselineById = new Map(baseline.maps.map((m) => [m.id, m] as const));
-    console.log(formatCompareTable(rows, baselineById));
+    const compare = JSON.parse(fs.readFileSync(compareFile, 'utf8')) as BenchReport;
+    const compareById = new Map(compare.maps.map((m) => [m.id, m] as const));
+    const unpinned = rows.filter((r) => r.pinned === 0);
+    const pinned = rows.filter((r) => r.pinned > 0);
+
+    console.log(`Comparing against: ${path.basename(compareFile)}`);
+    console.log('');
+    console.log(`### Table A: Unpinned maps (${unpinned.length})`);
+    console.log(formatCompareTable(unpinned, compareById));
+    console.log('');
+    console.log(`### Table B: Pinned maps (${pinned.length})`);
+    console.log(formatCompareTable(pinned, compareById));
     console.log('');
     console.log(aspectNote);
-    const delta = round(totalScore - baseline.totalScore, 2);
-    const sign = delta > 0 ? '+' : '';
-    console.log(`Maps: ${rows.length} | Total time: ${baseline.totalMs.toFixed(1)} -> ${totalMs.toFixed(1)} ms`);
-    console.log(`Baseline score: ${baseline.totalScore.toFixed(2)} | Current score: ${totalScore.toFixed(2)} (${sign}${delta.toFixed(2)})`);
-    console.log(
-      `Totals: back=${baseline.totals.backEdges}->${totals.backEdges} edgeX=${baseline.totals.edgeCrossings}->${totals.edgeCrossings} edgeGrp=${baseline.totals.edgeGroupCrossings}->${totals.edgeGroupCrossings} grpLbl=${baseline.totals.groupLabelOverlaps}->${totals.groupLabelOverlaps} bends=${baseline.totals.bends}->${totals.bends}`,
-    );
 
-    const flagged: string[] = [];
-    for (const r of rows) {
-      const b = baselineById.get(r.id);
-      if (!b) continue;
-      const worseScore = r.score > b.score + 1e-6;
-      const curFlowAspect = flowAspect(r.direction, r.width, r.height);
-      const baseFlowAspect = flowAspect(b.direction, b.width, b.height);
-      const curAspectFlag = aspectFlagReason(r.direction, curFlowAspect);
-      const baseAspectFlag = aspectFlagReason(b.direction, baseFlowAspect);
-      const aspectRegressed = !!curAspectFlag && !baseAspectFlag;
-      if (worseScore || aspectRegressed) {
-        const reasons: string[] = [];
-        if (worseScore) reasons.push(`score ${b.score.toFixed(2)} -> ${r.score.toFixed(2)}`);
-        if (aspectRegressed) {
-          reasons.push(`aspect ${baseFlowAspect.toFixed(2)} -> ${curFlowAspect.toFixed(2)} [${curAspectFlag}]`);
-        }
-        flagged.push(`- ${r.id}: ${reasons.join(', ')}`);
+    const delta = round(totalScore - compare.totalScore, 2);
+    const sign = delta > 0 ? '+' : '';
+    const ms100 = rows.filter((r) => r.nodes === 100).map((r) => r.ms);
+    console.log(`Maps: ${rows.length} | Total time: ${compare.totalMs.toFixed(1)} -> ${totalMs.toFixed(1)} ms | 100-node p95: ${percentile95(ms100).toFixed(1)} ms`);
+    console.log(`${path.basename(compareFile)} score: ${compare.totalScore.toFixed(2)} | Current score: ${totalScore.toFixed(2)} (${sign}${delta.toFixed(2)})`);
+    if (fs.existsSync(baselinePath) && compareFile !== baselinePath) {
+      const base = JSON.parse(fs.readFileSync(baselinePath, 'utf8')) as BenchReport;
+      const baseDelta = round(totalScore - base.totalScore, 2);
+      const baseSign = baseDelta > 0 ? '+' : '';
+      console.log(`Phase 1 baseline score: ${base.totalScore.toFixed(2)} | Current: ${totalScore.toFixed(2)} (${baseSign}${baseDelta.toFixed(2)})`);
+    }
+
+    const regressed10: string[] = [];
+    for (const r of unpinned) {
+      const b = compareById.get(r.id);
+      if (!b || b.score <= 0) continue;
+      const pct = ((r.score - b.score) / b.score) * 100;
+      if (pct > 10) {
+        regressed10.push(`- ${r.id}: score ${b.score.toFixed(2)} -> ${r.score.toFixed(2)} (+${pct.toFixed(1)}%)`);
       }
     }
-    console.log('');
-    console.log(`wrapSuperRows triggered: ${wrappedMaps.length}/${rows.length}${wrappedMaps.length ? ` (${wrappedMaps.join(', ')})` : ''}`);
-    if (flagged.length) {
-      console.log(`Flagged (${flagged.length}):`);
-      for (const f of flagged) console.log(f);
+    console.log(`wrapSuperRows triggered: ${wrappedMaps.length}/${rows.length}`);
+    if (regressed10.length) {
+      console.log(`Unpinned >10% worse (${regressed10.length}):`);
+      for (const line of regressed10) console.log(line);
     } else {
-      console.log('Flagged: none');
+      console.log('Unpinned >10% worse: none');
     }
   }
 }
