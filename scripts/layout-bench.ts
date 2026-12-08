@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { defaultTheme } from '../src/core/defaults.js';
-import { layoutMap } from '../src/core/layout.js';
+import { layoutInternals, layoutMap } from '../src/core/layout.js';
 import { layoutQuality, type LayoutQualityMetrics } from '../src/core/layout-quality.js';
 import { loadMap } from '../src/core/maps.js';
 import { listMapIds, loadProject } from '../src/core/project.js';
@@ -67,6 +67,112 @@ interface BenchReport {
 function round(n: number, decimals = 2): number {
   const f = 10 ** decimals;
   return Math.round(n * f) / f;
+}
+
+/** Flow-aligned aspect ratio: width/height for horizontal flows, height/width for vertical flows. */
+function flowAspect(direction: Direction, width: number, height: number): number {
+  if (direction === 'down' || direction === 'up') {
+    return height / Math.max(1, width);
+  }
+  return width / Math.max(1, height);
+}
+
+function aspectFlagReason(direction: Direction, ratio: number): string | null {
+  if (direction === 'down' || direction === 'up') {
+    return ratio > 3.0 ? `too narrow (${ratio.toFixed(2)} > 3.0)` : null;
+  }
+  if (ratio > 3.0) return `too wide (${ratio.toFixed(2)} > 3.0)`;
+  if (ratio < 0.4) return `too tall (${ratio.toFixed(2)} < 0.4)`;
+  return null;
+}
+
+/**
+ * Estimate whether layoutGraph's wrapSuperRows branch triggered without modifying layout.ts.
+ * Mirrors lines 536-665 of src/core/layout.ts using layoutInternals.rankNodes and measured box sizes.
+ */
+function didWrapSuperRows(entry: CorpusEntry, layout: GraphLayout): boolean {
+  const direction = entry.map.direction ?? 'right';
+  if (direction !== 'right' && direction !== 'left') return false;
+
+  const groupIdsWithMembers = new Set<string>();
+  const nodeToGroup = new Map<string, string>();
+  const groupSet = new Set((entry.map.groups ?? []).map((g) => g.id));
+  for (const node of entry.map.nodes) {
+    if (node.group && groupSet.has(node.group)) {
+      groupIdsWithMembers.add(node.group);
+      nodeToGroup.set(node.id, node.group);
+    }
+  }
+
+  const groupById = new Map(layout.groups.map((g) => [g.id, g] as const));
+  const nodeById = new Map(layout.nodes.map((n) => [n.id, n] as const));
+
+  const getSuperId = (nodeId: string): string => {
+    const gid = nodeToGroup.get(nodeId);
+    if (gid && groupIdsWithMembers.has(gid)) return `g:${gid}`;
+    return `n:${nodeId}`;
+  };
+
+  const superDims = new Map<string, { w: number; h: number }>();
+  for (const gid of groupIdsWithMembers) {
+    const g = groupById.get(gid);
+    if (g) superDims.set(`g:${gid}`, { w: g.w, h: g.h });
+  }
+  for (const node of entry.map.nodes) {
+    if (!nodeToGroup.has(node.id)) {
+      const b = nodeById.get(node.id);
+      if (b) superDims.set(`n:${node.id}`, { w: b.w, h: b.h });
+    }
+  }
+
+  const superEdgeMap = new Map<string, { id: string; from: string; to: string; weight: number }>();
+  for (const edge of entry.map.edges) {
+    const sf = getSuperId(edge.from);
+    const st = getSuperId(edge.to);
+    if (sf === st) continue;
+    const key = `${sf}->${st}`;
+    const existing = superEdgeMap.get(key);
+    if (existing) existing.weight++;
+    else superEdgeMap.set(key, { id: key, from: sf, to: st, weight: 1 });
+  }
+
+  const superIds = [...superDims.keys()];
+  const superEdges = [...superEdgeMap.values()].map((e) => ({ ...e, kind: 'super' }));
+  const superRanks = layoutInternals.rankNodes(superIds, superEdges);
+  const maxSuperRank = Math.max(0, ...superIds.map((id) => superRanks.get(id) ?? 0));
+  if (maxSuperRank + 1 < 3) return false;
+
+  const layers: Array<Array<{ w: number; h: number }>> = Array.from({ length: maxSuperRank + 1 }, () => []);
+  for (const id of superIds) {
+    layers[superRanks.get(id) ?? 0]!.push(superDims.get(id)!);
+  }
+  for (const se of superEdges) {
+    const rFrom = superRanks.get(se.from) ?? 0;
+    const rTo = superRanks.get(se.to) ?? 0;
+    const span = Math.abs(rTo - rFrom);
+    if (span > 1) {
+      const step = rTo > rFrom ? 1 : -1;
+      for (let r = rFrom + step; r !== rTo; r += step) {
+        layers[r]!.push({ w: 24, h: 24 });
+      }
+    }
+  }
+
+  const rankSep = entry.theme.rankSep ?? 120;
+  const groupSep = entry.theme.groupSep ?? 40;
+  let estW = 0;
+  let estH = 0;
+  for (let r = 0; r < layers.length; r++) {
+    const slots = layers[r]!;
+    const colW = Math.max(0, ...slots.map((s) => s.w));
+    let curH = 0;
+    for (let i = 0; i < slots.length; i++) {
+      curH += (i === 0 ? 0 : groupSep) + slots[i]!.h;
+    }
+    estW += colW + (r === 0 ? 0 : rankSep);
+    estH = Math.max(estH, curH);
+  }
+  return estW / Math.max(1, estH) > 2.2;
 }
 
 /** Seeded PRNG (mulberry32) for reproducible synthetic graphs. */
@@ -379,7 +485,7 @@ function formatTable(rows: BenchRow[]): string {
     String(r.backEdges),
     String(r.quality.bends),
     r.totalEdgeLength.toFixed(1),
-    r.quality.aspectRatio.toFixed(2),
+    flowAspect(r.direction, r.width, r.height).toFixed(2),
     r.ms.toFixed(1),
     r.score.toFixed(2),
   ]);
@@ -395,9 +501,50 @@ function formatTable(rows: BenchRow[]): string {
   return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
 }
 
+function formatCompareTable(rows: BenchRow[], baselineById: Map<string, BenchRow>): string {
+  const headers = ['map', 'back', 'edgeX', 'edgeGrp', 'grpLbl', 'aspect', 'ms', 'score'];
+  const pair = (a: string, b: string) => `${a} -> ${b}`;
+
+  const data = rows.map((r) => {
+    const b = baselineById.get(r.id);
+    if (!b) {
+      return [
+        r.id,
+        String(r.backEdges),
+        String(r.quality.edgeCrossings),
+        String(r.quality.edgeGroupCrossings),
+        String(r.quality.groupLabelOverlaps),
+        r.quality.aspectRatio.toFixed(2),
+        r.ms.toFixed(1),
+        r.score.toFixed(2),
+      ];
+    }
+    return [
+      r.id,
+      pair(String(b.backEdges), String(r.backEdges)),
+      pair(String(b.quality.edgeCrossings), String(r.quality.edgeCrossings)),
+      pair(String(b.quality.edgeGroupCrossings), String(r.quality.edgeGroupCrossings)),
+      pair(String(b.quality.groupLabelOverlaps), String(r.quality.groupLabelOverlaps)),
+      pair(
+        flowAspect(b.direction, b.width, b.height).toFixed(2),
+        flowAspect(r.direction, r.width, r.height).toFixed(2),
+      ),
+      pair(b.ms.toFixed(1), r.ms.toFixed(1)),
+      pair(b.score.toFixed(2), r.score.toFixed(2)),
+    ];
+  });
+
+  const widths = headers.map((h, i) => Math.max(h.length, ...data.map((row) => row[i]!.length)));
+  const fmtRow = (cols: string[]) =>
+    `| ${cols.map((c, i) => (i === 0 ? c.padEnd(widths[i]!) : c.padStart(widths[i]!))).join(' | ')} |`;
+  const sep = `| ${widths.map((w) => '-'.repeat(w)).join(' | ')} |`;
+  return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
+}
+
 function main(): void {
   const corpus = loadCorpus();
   const rows: BenchRow[] = [];
+  const wrappedMaps: string[] = [];
 
   for (const entry of corpus) {
     const t0 = performance.now();
@@ -405,6 +552,8 @@ function main(): void {
     const ms = performance.now() - t0;
 
     if (layout.type !== 'graph') continue;
+    if (didWrapSuperRows(entry, layout)) wrappedMaps.push(entry.id);
+
     const quality = layoutQuality(layout, entry.theme);
     const backEdges = countBackEdges(layout);
     const totalEdgeLength = computeTotalEdgeLength(layout);
@@ -453,23 +602,67 @@ function main(): void {
     maps: rows,
   };
 
-  console.log(formatTable(rows));
-  console.log('');
-  console.log(`Maps: ${rows.length} | Total time: ${totalMs.toFixed(1)} ms | Total score: ${totalScore.toFixed(2)}`);
-  console.log(
-    `Totals: nodeOvl=${totals.nodeOverlaps} grpOvl=${totals.groupOverlaps} contain=${totals.groupContainmentViolations} edgeNode=${totals.edgeNodeCrossings} edgeX=${totals.edgeCrossings} edgeGrp=${totals.edgeGroupCrossings} grpLbl=${totals.groupLabelOverlaps} lblOvl=${totals.labelOverlaps} back=${totals.backEdges} bends=${totals.bends} edgeLen=${totals.totalEdgeLength.toFixed(1)}`,
-  );
-
   const baselinePath = path.join(process.cwd(), 'bench-baseline.json');
   const updateBaseline = process.argv.includes('--update-baseline') || !fs.existsSync(baselinePath);
+  const outIdx = process.argv.indexOf('--out');
+  const outFile = outIdx >= 0 && process.argv[outIdx + 1] ? path.resolve(process.argv[outIdx + 1]!) : null;
+  if (outFile) {
+    fs.writeFileSync(outFile, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    console.log(`Wrote results to ${outFile}`);
+  }
+  const aspectNote =
+    'Aspect note: direction-aware (width/height for right/left; height/width for down/up). Flags: right/left >3.0 (too wide) or <0.4; down/up >3.0 (too narrow).';
   if (updateBaseline) {
+    console.log(formatTable(rows));
+    console.log('');
+    console.log(aspectNote);
+    console.log(`Maps: ${rows.length} | Total time: ${totalMs.toFixed(1)} ms | Total score: ${totalScore.toFixed(2)}`);
+    console.log(
+      `Totals: nodeOvl=${totals.nodeOverlaps} grpOvl=${totals.groupOverlaps} contain=${totals.groupContainmentViolations} edgeNode=${totals.edgeNodeCrossings} edgeX=${totals.edgeCrossings} edgeGrp=${totals.edgeGroupCrossings} grpLbl=${totals.groupLabelOverlaps} lblOvl=${totals.labelOverlaps} back=${totals.backEdges} bends=${totals.bends} edgeLen=${totals.totalEdgeLength.toFixed(1)}`,
+    );
     fs.writeFileSync(baselinePath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
     console.log(`Wrote baseline to ${baselinePath}`);
   } else {
     const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8')) as BenchReport;
+    const baselineById = new Map(baseline.maps.map((m) => [m.id, m] as const));
+    console.log(formatCompareTable(rows, baselineById));
+    console.log('');
+    console.log(aspectNote);
     const delta = round(totalScore - baseline.totalScore, 2);
     const sign = delta > 0 ? '+' : '';
+    console.log(`Maps: ${rows.length} | Total time: ${baseline.totalMs.toFixed(1)} -> ${totalMs.toFixed(1)} ms`);
     console.log(`Baseline score: ${baseline.totalScore.toFixed(2)} | Current score: ${totalScore.toFixed(2)} (${sign}${delta.toFixed(2)})`);
+    console.log(
+      `Totals: back=${baseline.totals.backEdges}->${totals.backEdges} edgeX=${baseline.totals.edgeCrossings}->${totals.edgeCrossings} edgeGrp=${baseline.totals.edgeGroupCrossings}->${totals.edgeGroupCrossings} grpLbl=${baseline.totals.groupLabelOverlaps}->${totals.groupLabelOverlaps} bends=${baseline.totals.bends}->${totals.bends}`,
+    );
+
+    const flagged: string[] = [];
+    for (const r of rows) {
+      const b = baselineById.get(r.id);
+      if (!b) continue;
+      const worseScore = r.score > b.score + 1e-6;
+      const curFlowAspect = flowAspect(r.direction, r.width, r.height);
+      const baseFlowAspect = flowAspect(b.direction, b.width, b.height);
+      const curAspectFlag = aspectFlagReason(r.direction, curFlowAspect);
+      const baseAspectFlag = aspectFlagReason(b.direction, baseFlowAspect);
+      const aspectRegressed = !!curAspectFlag && !baseAspectFlag;
+      if (worseScore || aspectRegressed) {
+        const reasons: string[] = [];
+        if (worseScore) reasons.push(`score ${b.score.toFixed(2)} -> ${r.score.toFixed(2)}`);
+        if (aspectRegressed) {
+          reasons.push(`aspect ${baseFlowAspect.toFixed(2)} -> ${curFlowAspect.toFixed(2)} [${curAspectFlag}]`);
+        }
+        flagged.push(`- ${r.id}: ${reasons.join(', ')}`);
+      }
+    }
+    console.log('');
+    console.log(`wrapSuperRows triggered: ${wrappedMaps.length}/${rows.length}${wrappedMaps.length ? ` (${wrappedMaps.join(', ')})` : ''}`);
+    if (flagged.length) {
+      console.log(`Flagged (${flagged.length}):`);
+      for (const f of flagged) console.log(f);
+    } else {
+      console.log('Flagged: none');
+    }
   }
 }
 

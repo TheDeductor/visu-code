@@ -351,57 +351,6 @@ function layoutGroupInternal(
   const orderedLayers = orderLayersWithRefinement(layers, intraEdges, prev);
   const horizontal = direction === 'right' || direction === 'left';
 
-  // Compact layout: fold if more than 2 ranks
-  if (orderedLayers.length > 2 && members.length >= 3) {
-    const mid = Math.ceil(orderedLayers.length / 2);
-    const row0 = orderedLayers.slice(0, mid);
-    const row1 = orderedLayers.slice(mid);
-
-    let maxRowW = 0;
-    let row0H = 0;
-    let row1H = 0;
-
-    let curX0 = 0;
-    for (const layer of row0) {
-      const colW = Math.max(0, ...layer.map((id) => dims.get(id)!.w));
-      let curY = 0;
-      for (const id of layer) {
-        const d = dims.get(id)!;
-        memberOffsets.set(id, { x: curX0, y: curY, w: d.w, h: d.h });
-        curY += d.h + nodeSep;
-      }
-      row0H = Math.max(row0H, curY - nodeSep);
-      curX0 += colW + rankSep;
-    }
-    maxRowW = Math.max(maxRowW, curX0 - rankSep);
-
-    let curX1 = 0;
-    const yOffset = row0H + rankSep;
-    for (const layer of row1) {
-      const colW = Math.max(0, ...layer.map((id) => dims.get(id)!.w));
-      let curY = yOffset;
-      for (const id of layer) {
-        const d = dims.get(id)!;
-        memberOffsets.set(id, { x: curX1, y: curY, w: d.w, h: d.h });
-        curY += d.h + nodeSep;
-      }
-      row1H = Math.max(row1H, curY - nodeSep - yOffset);
-      curX1 += colW + rankSep;
-    }
-    maxRowW = Math.max(maxRowW, curX1 - rankSep);
-
-    for (const off of memberOffsets.values()) {
-      off.x += padX;
-      off.y += padTop;
-    }
-    return {
-      id: group.id,
-      w: maxRowW + padX * 2,
-      h: row0H + rankSep + row1H + padTop + padBottom,
-      memberOffsets,
-    };
-  }
-
   let cursorRank = 0;
   let maxCross = 0;
 
