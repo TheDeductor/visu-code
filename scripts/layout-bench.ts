@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defaultTheme } from '../src/core/defaults.js';
 import { layoutInternals, layoutMap } from '../src/core/layout.js';
+import { layoutMapAsync } from '../src/core/layout-engine.js';
 import { layoutQuality, type LayoutQualityMetrics } from '../src/core/layout-quality.js';
 import { loadMap } from '../src/core/maps.js';
 import { listMapIds, loadProject } from '../src/core/project.js';
@@ -27,6 +28,13 @@ interface CorpusEntry {
   sidecar?: MapLayoutSidecar | null;
 }
 
+interface ElkBenchMetrics {
+  edgeX: number;
+  edgeGrp: number;
+  grpLbl: number;
+  ms: number;
+}
+
 interface BenchRow {
   id: string;
   nodes: number;
@@ -42,6 +50,7 @@ interface BenchRow {
   totalEdgeLength: number;
   score: number;
   quality: LayoutQualityMetrics;
+  elk?: ElkBenchMetrics | null;
 }
 
 interface BenchReport {
@@ -574,6 +583,49 @@ function formatCompareTable(rows: BenchRow[], baselineById: Map<string, BenchRow
   return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
 }
 
+function formatElkTable(rows: BenchRow[]): string {
+  const headers = [
+    'map',
+    'legEdgeX',
+    'elkEdgeX',
+    'legEdgeGrp',
+    'elkEdgeGrp',
+    'legGrpLbl',
+    'elkGrpLbl',
+    'legMs',
+    'elkMs',
+  ];
+  const data = rows.map((r) => [
+    r.id,
+    String(r.quality.edgeCrossings),
+    r.elk ? String(r.elk.edgeX) : 'err',
+    String(r.quality.edgeGroupCrossings),
+    r.elk ? String(r.elk.edgeGrp) : 'err',
+    String(r.quality.groupLabelOverlaps),
+    r.elk ? String(r.elk.grpLbl) : 'err',
+    r.ms.toFixed(1),
+    r.elk ? r.elk.ms.toFixed(1) : 'err',
+  ]);
+  const okRows = rows.filter((r) => r.elk != null);
+  const errCount = rows.length - okRows.length;
+  data.push([
+    `TOTAL (${okRows.length} ok, ${errCount} err)`,
+    String(rows.reduce((s, r) => s + r.quality.edgeCrossings, 0)),
+    String(okRows.reduce((s, r) => s + r.elk!.edgeX, 0)),
+    String(rows.reduce((s, r) => s + r.quality.edgeGroupCrossings, 0)),
+    String(okRows.reduce((s, r) => s + r.elk!.edgeGrp, 0)),
+    String(rows.reduce((s, r) => s + r.quality.groupLabelOverlaps, 0)),
+    String(okRows.reduce((s, r) => s + r.elk!.grpLbl, 0)),
+    rows.reduce((s, r) => s + r.ms, 0).toFixed(1),
+    okRows.reduce((s, r) => s + r.elk!.ms, 0).toFixed(1),
+  ]);
+  const widths = headers.map((h, i) => Math.max(h.length, ...data.map((row) => row[i]!.length)));
+  const fmtRow = (cols: string[]) =>
+    `| ${cols.map((c, i) => (i === 0 ? c.padEnd(widths[i]!) : c.padStart(widths[i]!))).join(' | ')} |`;
+  const sep = `| ${widths.map((w) => '-'.repeat(w)).join(' | ')} |`;
+  return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
+}
+
 function percentile95(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -581,7 +633,7 @@ function percentile95(values: number[]): number {
   return sorted[Math.max(0, Math.min(sorted.length - 1, idx))]!;
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const corpus = loadCorpus();
   const rows: BenchRow[] = [];
   const wrappedMaps: string[] = [];
@@ -600,6 +652,27 @@ function main(): void {
     const area = layout.width * layout.height;
     const score = layoutScore(quality, backEdges, area);
 
+    let elk: ElkBenchMetrics | null = null;
+    try {
+      const te0 = performance.now();
+      const elkLayout = await layoutMapAsync(entry.map, entry.theme, {
+        engine: 'elk',
+        sidecar: entry.sidecar ?? null,
+      });
+      const elkMs = performance.now() - te0;
+      if (elkLayout.type === 'graph') {
+        const eq = layoutQuality(elkLayout, entry.theme);
+        elk = {
+          edgeX: eq.edgeCrossings,
+          edgeGrp: eq.edgeGroupCrossings,
+          grpLbl: eq.groupLabelOverlaps,
+          ms: round(elkMs, 2),
+        };
+      }
+    } catch {
+      elk = null;
+    }
+
     rows.push({
       id: entry.id,
       nodes: layout.nodes.length,
@@ -615,6 +688,7 @@ function main(): void {
       totalEdgeLength,
       score: round(score, 2),
       quality,
+      elk,
     });
   }
 
@@ -676,14 +750,23 @@ function main(): void {
     const compareById = new Map(compare.maps.map((m) => [m.id, m] as const));
     const unpinned = rows.filter((r) => r.pinned === 0);
     const pinned = rows.filter((r) => r.pinned > 0);
+    const howRow = rows.find((r) => r.id === 'how-vibemap-works');
 
     console.log(`Comparing against: ${path.basename(compareFile)}`);
     console.log('');
+    if (howRow) {
+      console.log('### how-vibemap-works');
+      console.log(formatCompareTable([howRow], compareById));
+      console.log('');
+    }
     console.log(`### Table A: Unpinned maps (${unpinned.length})`);
     console.log(formatCompareTable(unpinned, compareById));
     console.log('');
     console.log(`### Table B: Pinned maps (${pinned.length})`);
     console.log(formatCompareTable(pinned, compareById));
+    console.log('');
+    console.log(`### Legacy vs ELK (Unpinned maps: ${unpinned.length})`);
+    console.log(formatElkTable(unpinned));
     console.log('');
     console.log(aspectNote);
 
@@ -700,12 +783,18 @@ function main(): void {
     }
 
     const regressed10: string[] = [];
+    const edgeXWorse: string[] = [];
     for (const r of unpinned) {
       const b = compareById.get(r.id);
-      if (!b || b.score <= 0) continue;
-      const pct = ((r.score - b.score) / b.score) * 100;
-      if (pct > 10) {
-        regressed10.push(`- ${r.id}: score ${b.score.toFixed(2)} -> ${r.score.toFixed(2)} (+${pct.toFixed(1)}%)`);
+      if (!b) continue;
+      if (b.score > 0) {
+        const pct = ((r.score - b.score) / b.score) * 100;
+        if (pct > 10) {
+          regressed10.push(`- ${r.id}: score ${b.score.toFixed(2)} -> ${r.score.toFixed(2)} (+${pct.toFixed(1)}%)`);
+        }
+      }
+      if (r.quality.edgeCrossings > b.quality.edgeCrossings) {
+        edgeXWorse.push(`- ${r.id}: edgeX ${b.quality.edgeCrossings} -> ${r.quality.edgeCrossings}`);
       }
     }
     console.log(`wrapSuperRows triggered: ${wrappedMaps.length}/${rows.length}`);
@@ -715,8 +804,17 @@ function main(): void {
     } else {
       console.log('Unpinned >10% worse: none');
     }
+    if (edgeXWorse.length) {
+      console.log(`Unpinned edgeX increased (${edgeXWorse.length}):`);
+      for (const line of edgeXWorse) console.log(line);
+    } else {
+      console.log('Unpinned edgeX increased: none');
+    }
   }
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 

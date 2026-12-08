@@ -96,6 +96,10 @@ export function measureNodeBox(
   return { w, h, lines };
 }
 
+function cmpCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Stable layered ranks: cycles are made acyclic by dropping DFS back edges. */
 function rankNodes(ids: string[], edges: EdgeInput[]): Map<string, number> {
   const adj = new Map<string, Array<{ to: string; weight: number }>>();
@@ -106,7 +110,7 @@ function rankNodes(ids: string[], edges: EdgeInput[]): Map<string, number> {
     adj.get(edge.from)!.push({ to: edge.to, weight: edge.weight ?? 1 });
   }
   for (const list of adj.values()) {
-    list.sort((a, b) => b.weight - a.weight || a.to.localeCompare(b.to));
+    list.sort((a, b) => b.weight - a.weight || cmpCodeUnit(a.to, b.to));
   }
   const state = new Map<string, 0 | 1 | 2>();
   const back = new Set<string>();
@@ -126,7 +130,7 @@ function rankNodes(ids: string[], edges: EdgeInput[]): Map<string, number> {
     if (netWeight.has(edge.from)) netWeight.set(edge.from, (netWeight.get(edge.from) ?? 0) + w);
     if (netWeight.has(edge.to)) netWeight.set(edge.to, (netWeight.get(edge.to) ?? 0) - w);
   }
-  const startOrder = [...ids].sort((a, b) => (netWeight.get(b) ?? 0) - (netWeight.get(a) ?? 0) || a.localeCompare(b));
+  const startOrder = [...ids].sort((a, b) => (netWeight.get(b) ?? 0) - (netWeight.get(a) ?? 0) || cmpCodeUnit(a, b));
   for (const id of startOrder) if ((state.get(id) ?? 0) === 0) visit(id);
 
   const indegree = new Map<string, number>(ids.map((id) => [id, 0]));
@@ -180,15 +184,84 @@ function getPrevPos(
   return undefined;
 }
 
-/** Barycenter layer ordering with 4+ sweeps followed by adjacent-swap refinement. */
+/** edges: [posInLayerA, posInLayerB]. Returns number of crossings between two layers in O(E log V). */
+export function countBilayerCrossings(edges: Array<[number, number]>, sizeB: number): number {
+  if (sizeB <= 0 || edges.length <= 1) return 0;
+  const sorted = [...edges].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  let firstIndex = 1;
+  while (firstIndex < sizeB) firstIndex <<= 1;
+  const treeSize = 2 * firstIndex - 1;
+  firstIndex -= 1;
+  const tree = new Array<number>(treeSize).fill(0);
+  let crossings = 0;
+  for (const [, b] of sorted) {
+    let index = b + firstIndex;
+    tree[index]!++;
+    while (index > 0) {
+      if (index % 2 === 1) crossings += tree[index + 1]!;
+      index = (index - 1) >> 1;
+      tree[index]!++;
+    }
+  }
+  return crossings;
+}
+
+function countAllLayerCrossings(
+  layers: string[][],
+  edges: EdgeInput[],
+): number {
+  if (layers.length < 2 || edges.length <= 1) return 0;
+  const layerOf = new Map<string, number>();
+  const posInLayer = new Map<string, number>();
+  for (let r = 0; r < layers.length; r++) {
+    const layer = layers[r]!;
+    for (let idx = 0; idx < layer.length; idx++) {
+      const id = layer[idx]!;
+      layerOf.set(id, r);
+      posInLayer.set(id, idx);
+    }
+  }
+  const byPair: Array<Array<[number, number]>> = Array.from({ length: layers.length - 1 }, () => []);
+  for (const edge of edges) {
+    const la = layerOf.get(edge.from);
+    const lb = layerOf.get(edge.to);
+    if (la === undefined || lb === undefined || Math.abs(la - lb) !== 1) continue;
+    if (la < lb) {
+      byPair[la]!.push([posInLayer.get(edge.from)!, posInLayer.get(edge.to)!]);
+    } else {
+      byPair[lb]!.push([posInLayer.get(edge.to)!, posInLayer.get(edge.from)!]);
+    }
+  }
+  let total = 0;
+  for (let r = 0; r < layers.length - 1; r++) {
+    const pairEdges = byPair[r]!;
+    if (pairEdges.length > 1) {
+      total += countBilayerCrossings(pairEdges, layers[r + 1]!.length);
+    }
+  }
+  return total;
+}
+
+function mulberry32(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Barycenter layer ordering with best-so-far tracking, seeded restarts, and adjacent-swap refinement. */
 function orderLayersWithRefinement(
   initialLayers: string[][],
   edges: EdgeInput[],
-  previous: Map<string, { x: number; y: number }>
+  previous: Map<string, { x: number; y: number }>,
+  horizontal = true,
+  nodeCount?: number,
 ): string[][] {
-  const layers = initialLayers.map((l) => [...l]);
   const allIds = new Set<string>();
-  for (const l of layers) for (const id of l) allIds.add(id);
+  for (const l of initialLayers) for (const id of l) allIds.add(id);
 
   const preds = new Map<string, string[]>();
   const succs = new Map<string, string[]>();
@@ -202,18 +275,25 @@ function orderLayersWithRefinement(
     preds.get(edge.to)!.push(edge.from);
   }
 
-  for (const layer of layers) {
-    layer.sort((a, b) => {
+  const cmpPrev = (pa: { x: number; y: number }, pb: { x: number; y: number }): number =>
+    horizontal ? pa.y - pb.y || pa.x - pb.x : pa.x - pb.x || pa.y - pb.y;
+
+  const baseLayers = initialLayers.map((l) =>
+    [...l].sort((a, b) => {
       const pa = getPrevPos(a, previous);
       const pb = getPrevPos(b, previous);
-      if (pa && pb) return pa.y - pb.y || pa.x - pb.x || a.localeCompare(b);
+      if (pa && pb) return cmpPrev(pa, pb) || cmpCodeUnit(a, b);
       if (pa) return -1;
       if (pb) return 1;
-      return a.localeCompare(b);
-    });
-  }
+      return cmpCodeUnit(a, b);
+    }),
+  );
 
-  const sortLayerByBarycenter = (layer: string[], neighbours: Map<string, string[]>, targetLayer: string[]): string[] => {
+  const sortLayerByBarycenter = (
+    layer: string[],
+    neighbours: Map<string, string[]>,
+    targetLayer: string[],
+  ): string[] => {
     const targetPos = new Map<string, number>();
     targetLayer.forEach((id, idx) => targetPos.set(id, idx));
 
@@ -230,42 +310,97 @@ function orderLayersWithRefinement(
       if (Math.abs(sa - sb) > 1e-9) return sa - sb;
       const pa = getPrevPos(a, previous);
       const pb = getPrevPos(b, previous);
-      if (pa && pb) return pa.y - pb.y || pa.x - pb.x || a.localeCompare(b);
-      return a.localeCompare(b);
+      if (pa && pb) return cmpPrev(pa, pb) || cmpCodeUnit(a, b);
+      return cmpCodeUnit(a, b);
     });
   };
 
-  for (let sweep = 0; sweep < 4; sweep++) {
-    for (let i = 1; i < layers.length; i++) {
-      layers[i] = sortLayerByBarycenter(layers[i]!, preds, layers[i - 1]!);
-    }
-    for (let i = layers.length - 2; i >= 0; i--) {
-      layers[i] = sortLayerByBarycenter(layers[i]!, succs, layers[i + 1]!);
-    }
-  }
+  const runPass = (seedLayers: string[][]): { layers: string[][]; crossings: number } => {
+    const layers = seedLayers.map((l) => [...l]);
+    let best = layers.map((l) => [...l]);
+    let bestCross = countAllLayerCrossings(layers, edges);
 
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = 0; i < layers.length; i++) {
-      const layer = layers[i]!;
-      let improved = true;
-      while (improved) {
-        improved = false;
-        for (let j = 0; j < layer.length - 1; j++) {
-          const u = layer[j]!;
-          const v = layer[j + 1]!;
-          const crossUV = countPairCrossings(u, v, i, layers, preds, succs);
-          const crossVU = countPairCrossings(v, u, i, layers, preds, succs);
-          if (crossVU < crossUV) {
-            layer[j] = v;
-            layer[j + 1] = u;
-            improved = true;
+    let noImprove = 0;
+    for (let sweep = 0; sweep < 8 && bestCross > 0; sweep++) {
+      let sweepImproved = false;
+      for (let i = 1; i < layers.length; i++) {
+        layers[i] = sortLayerByBarycenter(layers[i]!, preds, layers[i - 1]!);
+      }
+      const fwdCross = countAllLayerCrossings(layers, edges);
+      if (fwdCross < bestCross) {
+        bestCross = fwdCross;
+        best = layers.map((l) => [...l]);
+        sweepImproved = true;
+      }
+      for (let i = layers.length - 2; i >= 0; i--) {
+        layers[i] = sortLayerByBarycenter(layers[i]!, succs, layers[i + 1]!);
+      }
+      const bwdCross = countAllLayerCrossings(layers, edges);
+      if (bwdCross < bestCross) {
+        bestCross = bwdCross;
+        best = layers.map((l) => [...l]);
+        sweepImproved = true;
+      }
+      if (sweepImproved) {
+        noImprove = 0;
+      } else {
+        noImprove++;
+        if (noImprove >= 2) break;
+      }
+    }
+
+    const refined = best.map((l) => [...l]);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < refined.length; i++) {
+        const layer = refined[i]!;
+        let improved = true;
+        while (improved) {
+          improved = false;
+          for (let j = 0; j < layer.length - 1; j++) {
+            const u = layer[j]!;
+            const v = layer[j + 1]!;
+            const crossUV = countPairCrossings(u, v, i, refined, preds, succs);
+            const crossVU = countPairCrossings(v, u, i, refined, preds, succs);
+            if (crossVU < crossUV) {
+              layer[j] = v;
+              layer[j + 1] = u;
+              improved = true;
+            }
           }
         }
       }
     }
+    const refinedCross = countAllLayerCrossings(refined, edges);
+    if (refinedCross < bestCross) {
+      return { layers: refined, crossings: refinedCross };
+    }
+    return { layers: best, crossings: bestCross };
+  };
+
+  let overall = runPass(baseLayers);
+  const graphSize = nodeCount ?? allIds.size;
+  if (graphSize <= 60 && overall.crossings > 0 && baseLayers.some((l) => l.length > 1)) {
+    for (let r = 0; r < 4; r++) {
+      const rand = mulberry32(0x51a70001 + r * 7919);
+      const perturbed = baseLayers.map((layer) => {
+        const copy = [...layer];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          const tmp = copy[i]!;
+          copy[i] = copy[j]!;
+          copy[j] = tmp;
+        }
+        return copy;
+      });
+      const cand = runPass(perturbed);
+      if (cand.crossings < overall.crossings) {
+        overall = cand;
+        if (overall.crossings === 0) break;
+      }
+    }
   }
 
-  return layers;
+  return overall.layers;
 }
 
 function countPairCrossings(
@@ -348,8 +483,8 @@ function layoutGroupInternal(
   const layers: string[][] = Array.from({ length: maxRank + 1 }, () => []);
   for (const id of [...memberIds].sort()) layers[ranks.get(id) ?? 0]!.push(id);
 
-  const orderedLayers = orderLayersWithRefinement(layers, intraEdges, prev);
   const horizontal = direction === 'right' || direction === 'left';
+  const orderedLayers = orderLayersWithRefinement(layers, intraEdges, prev, horizontal, members.length);
 
   let cursorRank = 0;
   let maxCross = 0;
@@ -576,7 +711,13 @@ function layoutGraph(map: GraphMap, theme: Theme, options: LayoutOptions): Graph
     layersWithDummies[dummy.rank]!.push(dummy.id);
   }
 
-  const orderedSuperLayers = orderLayersWithRefinement(layersWithDummies, dummyEdges, prev);
+  const orderedSuperLayers = orderLayersWithRefinement(
+    layersWithDummies,
+    dummyEdges,
+    prev,
+    horizontal,
+    map.nodes.length,
+  );
 
   // 8. Wide layer folding
   interface LayerSlot {
@@ -2027,11 +2168,11 @@ export function layoutErdMap(map: ErdMap, theme: Theme): import('./types.js').Er
         }
       }
     }
-    comp.sort((a, b) => (entityDegrees.get(b) ?? 0) - (entityDegrees.get(a) ?? 0) || a.localeCompare(b));
+    comp.sort((a, b) => (entityDegrees.get(b) ?? 0) - (entityDegrees.get(a) ?? 0) || cmpCodeUnit(a, b));
     components.push(comp);
   }
 
-  components.sort((a, b) => b.length - a.length || a[0]!.localeCompare(b[0]!));
+  components.sort((a, b) => b.length - a.length || cmpCodeUnit(a[0]!, b[0]!));
   const orderedEntityIds = components.flat();
 
   // Grid arrangement
