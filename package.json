@@ -24,6 +24,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",
+    "bench": "esbuild scripts/layout-bench.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/layout-bench.mjs && node dist/layout-bench.mjs",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
     "start": "node dist/cli.js"
   },

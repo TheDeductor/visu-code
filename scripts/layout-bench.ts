@@ -1,0 +1,477 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { defaultTheme } from '../src/core/defaults.js';
+import { layoutMap } from '../src/core/layout.js';
+import { layoutQuality, type LayoutQualityMetrics } from '../src/core/layout-quality.js';
+import { loadMap } from '../src/core/maps.js';
+import { listMapIds, loadProject } from '../src/core/project.js';
+import type {
+  Direction,
+  EdgeKind,
+  GraphLayout,
+  GraphMap,
+  MapLayoutSidecar,
+  NodeKind,
+  Theme,
+  VibeEdge,
+  VibeGroup,
+  VibeNode,
+} from '../src/core/types.js';
+
+const BENCH_SEED = 20261208;
+
+interface CorpusEntry {
+  id: string;
+  map: GraphMap;
+  theme: Theme;
+  sidecar?: MapLayoutSidecar | null;
+}
+
+interface BenchRow {
+  id: string;
+  nodes: number;
+  edges: number;
+  groups: number;
+  direction: Direction;
+  pinned: number;
+  width: number;
+  height: number;
+  area: number;
+  ms: number;
+  backEdges: number;
+  totalEdgeLength: number;
+  score: number;
+  quality: LayoutQualityMetrics;
+}
+
+interface BenchReport {
+  seed: number;
+  totalScore: number;
+  totalMs: number;
+  totals: {
+    nodeOverlaps: number;
+    groupOverlaps: number;
+    groupContainmentViolations: number;
+    edgeNodeCrossings: number;
+    edgeCrossings: number;
+    edgeGroupCrossings: number;
+    groupLabelOverlaps: number;
+    labelOverlaps: number;
+    backEdges: number;
+    bends: number;
+    totalEdgeLength: number;
+  };
+  maps: BenchRow[];
+}
+
+function round(n: number, decimals = 2): number {
+  const f = 10 ** decimals;
+  return Math.round(n * f) / f;
+}
+
+/** Seeded PRNG (mulberry32) for reproducible synthetic graphs. */
+function mulberry32(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Count edges whose target node center lies upstream of its source node center along flow direction. */
+export function countBackEdges(layout: GraphLayout): number {
+  const nodeById = new Map(layout.nodes.map((n) => [n.id, n] as const));
+  let count = 0;
+  for (const edge of layout.edges) {
+    if (edge.from === edge.to) continue;
+    const from = nodeById.get(edge.from);
+    const to = nodeById.get(edge.to);
+    if (!from || !to) continue;
+    const fx = from.x + from.w / 2;
+    const fy = from.y + from.h / 2;
+    const tx = to.x + to.w / 2;
+    const ty = to.y + to.h / 2;
+    switch (layout.direction) {
+      case 'right':
+        if (tx < fx - 1) count++;
+        break;
+      case 'left':
+        if (tx > fx + 1) count++;
+        break;
+      case 'down':
+        if (ty < fy - 1) count++;
+        break;
+      case 'up':
+        if (ty > fy + 1) count++;
+        break;
+    }
+  }
+  return count;
+}
+
+/** Sum Euclidean lengths across all routed polyline segments. */
+export function computeTotalEdgeLength(layout: GraphLayout): number {
+  let total = 0;
+  for (const edge of layout.edges) {
+    for (let i = 0; i < edge.points.length - 1; i++) {
+      const a = edge.points[i]!;
+      const b = edge.points[i + 1]!;
+      total += Math.hypot(b.x - a.x, b.y - a.y);
+    }
+  }
+  return round(total, 1);
+}
+
+/** Composite score from section 6.1 of the layout analysis (lower is better). */
+export function layoutScore(q: LayoutQualityMetrics, backEdges: number, area: number): number {
+  return (
+    1000 * (q.nodeOverlaps + q.groupOverlaps + q.groupContainmentViolations) +
+    100 * q.edgeNodeCrossings +
+    30 * (q.edgeGroupCrossings + q.groupLabelOverlaps) +
+    20 * q.labelOverlaps +
+    10 * q.edgeCrossings +
+    5 * backEdges +
+    q.bends +
+    area / 1e5
+  );
+}
+
+const NODE_KINDS: NodeKind[] = ['ui', 'api', 'service', 'module', 'database', 'cache', 'queue', 'external'];
+const EDGE_KINDS: EdgeKind[] = ['calls', 'reads', 'writes', 'data', 'event', 'flow'];
+
+interface GeneratedSpec {
+  size: number;
+  direction: Direction;
+  groups: number;
+  pinned: boolean;
+}
+
+const GENERATED_SPECS: GeneratedSpec[] = [
+  // 10-node graphs (7)
+  { size: 10, direction: 'right', groups: 0, pinned: false },
+  { size: 10, direction: 'down', groups: 0, pinned: false },
+  { size: 10, direction: 'right', groups: 2, pinned: false },
+  { size: 10, direction: 'down', groups: 2, pinned: false },
+  { size: 10, direction: 'right', groups: 3, pinned: true },
+  { size: 10, direction: 'down', groups: 1, pinned: true },
+  { size: 10, direction: 'right', groups: 1, pinned: false },
+  // 30-node graphs (7)
+  { size: 30, direction: 'right', groups: 0, pinned: false },
+  { size: 30, direction: 'down', groups: 0, pinned: false },
+  { size: 30, direction: 'right', groups: 2, pinned: false },
+  { size: 30, direction: 'down', groups: 2, pinned: false },
+  { size: 30, direction: 'right', groups: 3, pinned: true },
+  { size: 30, direction: 'down', groups: 3, pinned: true },
+  { size: 30, direction: 'right', groups: 1, pinned: false },
+  // 100-node graphs (6)
+  { size: 100, direction: 'right', groups: 0, pinned: false },
+  { size: 100, direction: 'down', groups: 0, pinned: false },
+  { size: 100, direction: 'right', groups: 2, pinned: false },
+  { size: 100, direction: 'down', groups: 3, pinned: false },
+  { size: 100, direction: 'right', groups: 3, pinned: true },
+  { size: 100, direction: 'down', groups: 2, pinned: true },
+];
+
+function generateSyntheticCorpus(seed: number, theme: Theme): CorpusEntry[] {
+  const rand = mulberry32(seed);
+  const entries: CorpusEntry[] = [];
+
+  for (let idx = 0; idx < GENERATED_SPECS.length; idx++) {
+    const spec = GENERATED_SPECS[idx]!;
+    const { size: nodeCount, direction, groups: groupCount, pinned } = spec;
+    const density = 1.3 + rand() * 0.7; // 1.3 to 2.0 edges per node
+    const totalEdges = Math.round(nodeCount * density);
+
+    const groups: VibeGroup[] = Array.from({ length: groupCount }, (_, g) => ({
+      id: `grp-${g}`,
+      label: `Group ${g + 1}`,
+      kind: (['boundary', 'layer', 'team'] as const)[g % 3],
+    }));
+
+    const nodes: VibeNode[] = Array.from({ length: nodeCount }, (_, i) => {
+      const assignGroup = groupCount > 0 && rand() < 0.7;
+      // Bias group assignment by node index slice so groups represent cohesive stages
+      const groupIdx = Math.min(
+        groupCount - 1,
+        Math.floor(((i / nodeCount) * groupCount + rand() * 0.6) % Math.max(1, groupCount)),
+      );
+      return {
+        id: `n${i}`,
+        label: `Node ${i} ${NODE_KINDS[i % NODE_KINDS.length]!.toUpperCase()}`,
+        kind: NODE_KINDS[i % NODE_KINDS.length]!,
+        group: assignGroup ? `grp-${groupIdx}` : undefined,
+        status: 'built',
+      };
+    });
+
+    const edges: VibeEdge[] = [];
+    const seen = new Set<string>();
+    const addEdge = (fromIdx: number, toIdx: number, kind?: EdgeKind): boolean => {
+      if (fromIdx === toIdx) return false;
+      const from = `n${fromIdx}`;
+      const to = `n${toIdx}`;
+      const key = `${from}->${to}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      edges.push({
+        from,
+        to,
+        kind: kind ?? EDGE_KINDS[edges.length % EDGE_KINDS.length]!,
+        label: rand() < 0.35 ? `e${edges.length}` : undefined,
+      });
+      return true;
+    };
+
+    // Spanning forward chain to guarantee connectivity
+    for (let i = 0; i < nodeCount - 1; i++) {
+      const jump = i + 1 < nodeCount - 1 && rand() < 0.15 ? 2 : 1;
+      addEdge(i, Math.min(nodeCount - 1, i + jump), 'flow');
+    }
+
+    // Add a few explicit back edges (~5% of totalEdges, at least 1)
+    const targetBackEdges = Math.max(1, Math.min(4, Math.round(totalEdges * 0.04)));
+    let backAdded = 0;
+    let backAttempts = 0;
+    while (backAdded < targetBackEdges && backAttempts < targetBackEdges * 10) {
+      backAttempts++;
+      const fromIdx = 2 + Math.floor(rand() * (nodeCount - 2));
+      const span = 1 + Math.floor(rand() * Math.min(5, fromIdx));
+      const toIdx = fromIdx - span;
+      if (addEdge(fromIdx, toIdx, 'returns')) backAdded++;
+    }
+
+    // Fill remaining edges mostly forward across near layers
+    let attempts = 0;
+    while (edges.length < totalEdges && attempts < totalEdges * 12) {
+      attempts++;
+      const fromIdx = Math.floor(rand() * (nodeCount - 1));
+      const maxJump = Math.max(2, Math.floor(nodeCount / 4));
+      const toIdx = Math.min(nodeCount - 1, fromIdx + 1 + Math.floor(rand() * maxJump));
+      addEdge(fromIdx, toIdx);
+    }
+
+    let sidecar: MapLayoutSidecar | null = null;
+    if (pinned) {
+      const pinCount = Math.max(1, Math.round(nodeCount * 0.1));
+      const cols = Math.max(2, Math.ceil(Math.sqrt(nodeCount)));
+      const pinnedIndices = new Set<number>();
+      while (pinnedIndices.size < pinCount) {
+        pinnedIndices.add(Math.floor(rand() * nodeCount));
+      }
+      const sideNodes: MapLayoutSidecar['nodes'] = {};
+      for (const ni of pinnedIndices) {
+        const col = ni % cols;
+        const row = Math.floor(ni / cols);
+        const jitterX = Math.round((rand() - 0.5) * 80);
+        const jitterY = Math.round((rand() - 0.5) * 60);
+        const x = Math.max(40, (direction === 'right' ? col : row) * 210 + 40 + jitterX);
+        const y = Math.max(40, (direction === 'right' ? row : col) * 110 + 40 + jitterY);
+        sideNodes[`n${ni}`] = { x, y, w: 140, h: 56, pinned: true };
+      }
+      sidecar = {
+        schema: 1,
+        map: `gen-${idx + 1}`,
+        nodes: sideNodes,
+      };
+    }
+
+    const tag = `gen-${String(idx + 1).padStart(2, '0')}-n${nodeCount}-${direction}-g${groupCount}${pinned ? '-pin' : ''}`;
+    entries.push({
+      id: tag,
+      map: {
+        schema: 1,
+        title: tag,
+        type: 'graph',
+        level: 'detail',
+        direction,
+        nodes,
+        edges,
+        groups: groups.length ? groups : undefined,
+      },
+      theme,
+      sidecar,
+    });
+  }
+
+  return entries;
+}
+
+function loadCorpus(): CorpusEntry[] {
+  const entries: CorpusEntry[] = [];
+  const rootDir = process.cwd();
+
+  // 1. how-vibemap-works
+  try {
+    const project = loadProject(rootDir);
+    const loaded = loadMap(project, 'how-vibemap-works/vibemap-legacy');
+    if (loaded.map.type === 'graph') {
+      entries.push({
+        id: 'how-vibemap-works',
+        map: loaded.map,
+        theme: project.theme,
+      });
+    }
+  } catch (err) {
+    console.warn(`Warning: could not load how-vibemap-works map: ${(err as Error).message}`);
+  }
+
+  // 2. fixtures/ts-web
+  const tsWebRoot = path.join(rootDir, 'fixtures', 'ts-web');
+  if (fs.existsSync(tsWebRoot)) {
+    const project = loadProject(tsWebRoot);
+    for (const id of listMapIds(project)) {
+      const loaded = loadMap(project, id);
+      if (loaded.map.type !== 'graph') continue;
+      entries.push({
+        id: `ts-web/${id}`,
+        map: loaded.map,
+        theme: project.theme,
+      });
+    }
+  }
+
+  // 3. 20 seeded synthetic graphs
+  entries.push(...generateSyntheticCorpus(BENCH_SEED, defaultTheme()));
+  return entries;
+}
+
+function formatTable(rows: BenchRow[]): string {
+  const headers = [
+    'map',
+    'n',
+    'e',
+    'g',
+    'dir',
+    'pin',
+    'nodeOvl',
+    'grpOvl',
+    'contain',
+    'edgeNode',
+    'edgeX',
+    'edgeGrp',
+    'grpLbl',
+    'lblOvl',
+    'back',
+    'bends',
+    'edgeLen',
+    'aspect',
+    'ms',
+    'score',
+  ];
+
+  const data = rows.map((r) => [
+    r.id,
+    String(r.nodes),
+    String(r.edges),
+    String(r.groups),
+    r.direction,
+    String(r.pinned),
+    String(r.quality.nodeOverlaps),
+    String(r.quality.groupOverlaps),
+    String(r.quality.groupContainmentViolations),
+    String(r.quality.edgeNodeCrossings),
+    String(r.quality.edgeCrossings),
+    String(r.quality.edgeGroupCrossings),
+    String(r.quality.groupLabelOverlaps),
+    String(r.quality.labelOverlaps),
+    String(r.backEdges),
+    String(r.quality.bends),
+    r.totalEdgeLength.toFixed(1),
+    r.quality.aspectRatio.toFixed(2),
+    r.ms.toFixed(1),
+    r.score.toFixed(2),
+  ]);
+
+  const widths = headers.map((h, i) =>
+    Math.max(h.length, ...data.map((row) => row[i]!.length)),
+  );
+
+  const fmtRow = (cols: string[]) =>
+    `| ${cols.map((c, i) => (i === 0 || i === 4 ? c.padEnd(widths[i]!) : c.padStart(widths[i]!))).join(' | ')} |`;
+
+  const sep = `| ${widths.map((w) => '-'.repeat(w)).join(' | ')} |`;
+  return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
+}
+
+function main(): void {
+  const corpus = loadCorpus();
+  const rows: BenchRow[] = [];
+
+  for (const entry of corpus) {
+    const t0 = performance.now();
+    const layout = layoutMap(entry.map, entry.theme, { sidecar: entry.sidecar ?? null });
+    const ms = performance.now() - t0;
+
+    if (layout.type !== 'graph') continue;
+    const quality = layoutQuality(layout, entry.theme);
+    const backEdges = countBackEdges(layout);
+    const totalEdgeLength = computeTotalEdgeLength(layout);
+    const area = layout.width * layout.height;
+    const score = layoutScore(quality, backEdges, area);
+
+    rows.push({
+      id: entry.id,
+      nodes: layout.nodes.length,
+      edges: layout.edges.length,
+      groups: layout.groups.length,
+      direction: layout.direction,
+      pinned: layout.nodes.filter((n) => n.pinned).length,
+      width: layout.width,
+      height: layout.height,
+      area,
+      ms: round(ms, 2),
+      backEdges,
+      totalEdgeLength,
+      score: round(score, 2),
+      quality,
+    });
+  }
+
+  const totalScore = round(rows.reduce((sum, r) => sum + r.score, 0), 2);
+  const totalMs = round(rows.reduce((sum, r) => sum + r.ms, 0), 2);
+  const totals = {
+    nodeOverlaps: rows.reduce((s, r) => s + r.quality.nodeOverlaps, 0),
+    groupOverlaps: rows.reduce((s, r) => s + r.quality.groupOverlaps, 0),
+    groupContainmentViolations: rows.reduce((s, r) => s + r.quality.groupContainmentViolations, 0),
+    edgeNodeCrossings: rows.reduce((s, r) => s + r.quality.edgeNodeCrossings, 0),
+    edgeCrossings: rows.reduce((s, r) => s + r.quality.edgeCrossings, 0),
+    edgeGroupCrossings: rows.reduce((s, r) => s + r.quality.edgeGroupCrossings, 0),
+    groupLabelOverlaps: rows.reduce((s, r) => s + r.quality.groupLabelOverlaps, 0),
+    labelOverlaps: rows.reduce((s, r) => s + r.quality.labelOverlaps, 0),
+    backEdges: rows.reduce((s, r) => s + r.backEdges, 0),
+    bends: rows.reduce((s, r) => s + r.quality.bends, 0),
+    totalEdgeLength: round(rows.reduce((s, r) => s + r.totalEdgeLength, 0), 1),
+  };
+
+  const report: BenchReport = {
+    seed: BENCH_SEED,
+    totalScore,
+    totalMs,
+    totals,
+    maps: rows,
+  };
+
+  console.log(formatTable(rows));
+  console.log('');
+  console.log(`Maps: ${rows.length} | Total time: ${totalMs.toFixed(1)} ms | Total score: ${totalScore.toFixed(2)}`);
+  console.log(
+    `Totals: nodeOvl=${totals.nodeOverlaps} grpOvl=${totals.groupOverlaps} contain=${totals.groupContainmentViolations} edgeNode=${totals.edgeNodeCrossings} edgeX=${totals.edgeCrossings} edgeGrp=${totals.edgeGroupCrossings} grpLbl=${totals.groupLabelOverlaps} lblOvl=${totals.labelOverlaps} back=${totals.backEdges} bends=${totals.bends} edgeLen=${totals.totalEdgeLength.toFixed(1)}`,
+  );
+
+  const baselinePath = path.join(process.cwd(), 'bench-baseline.json');
+  const updateBaseline = process.argv.includes('--update-baseline') || !fs.existsSync(baselinePath);
+  if (updateBaseline) {
+    fs.writeFileSync(baselinePath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    console.log(`Wrote baseline to ${baselinePath}`);
+  } else {
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8')) as BenchReport;
+    const delta = round(totalScore - baseline.totalScore, 2);
+    const sign = delta > 0 ? '+' : '';
+    console.log(`Baseline score: ${baseline.totalScore.toFixed(2)} | Current score: ${totalScore.toFixed(2)} (${sign}${delta.toFixed(2)})`);
+  }
+}
+
+main();
+
