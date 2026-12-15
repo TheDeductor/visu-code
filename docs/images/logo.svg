@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 260" width="920" height="260">
+  <rect width="920" height="260" rx="36" fill="#fbfaff"/>
+  <g transform="translate(44 55) scale(0.39)" stroke-linejoin="round" stroke-width="6">
+    <polygon fill="#15161A" stroke="#15161A" points="13,0 153,0 359,381 198,384 168,367 1,22"/>
+    <polygon fill="#6C4CF1" stroke="#6C4CF1" points="368,0 603,0 620,20 581,104 310,104 351,10"/>
+    <polygon fill="#A78BFA" stroke="#A78BFA" points="310,135 551,135 559,144 518,236 508,239 295,239 283,195"/>
+    <polygon fill="#DCD2FB" stroke="#DCD2FB" points="321,269 488,269 496,280 453,372 439,383 380,383 371,374 323,277"/>
+  </g>
+  <text x="310" y="146" font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-3" fill="#15161A">VisuCode</text>
+  <text x="314" y="198" font-family="'Segoe UI', system-ui, -apple-system, Arial, sans-serif" font-size="27" fill="#5b5f6e">Visual project memory for your codebase</text>
+</svg>

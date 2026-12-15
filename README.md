@@ -1,65 +1,109 @@
+![VisuCode banner](docs/images/banner.png)
+
 # VisuCode
 
-**Living visual project memory for AI-assisted codebases.**
+VisuCode keeps a visual map of your codebase inside your repo, next to the
+code. You open the maps in a local viewer. Your coding agent reads and updates
+the same maps through a CLI or MCP. No account, no cloud, no telemetry.
 
-VisuCode keeps architecture diagrams, flows and the reasoning behind them in a
-local `.vibemap/` folder next to the code. Humans open a local read/write viewer;
-any coding agent can read a compact context digest, patch maps, and record what
-changed through the CLI or MCP. There is no cloud account and no hosted service.
+## The problem
 
-> **Status: working MVP, not production software.** The core, validator, scanner,
-> server, viewer, tests and agent tooling are implemented and exercised. Treat
-> generated diagrams as evidence-backed but reviewable, not authoritative.
+AI coding agents are fast, but they start every session with no memory of your
+architecture. They open random files and guess how the pieces fit. You can
+write architecture docs, but they live in another tool and go stale after the
+next refactor.
 
-## Why
+A few things make this worse:
 
-- Agents forget architecture between sessions; VisuCode is the durable brief.
-- Reviewers can see what a change touched instead of reconstructing it from diff.
-- Locks stop an agent silently rewriting a human-owned decision.
-- Evidence refs are checked against real files and symbols; stale maps fail
-  `vibemap check` instead of lying.
-- Everything is YAML/Markdown in git, so it works with any agent, editor or CI.
+- A diff shows lines that changed, not which part of the system moved.
+- A diagram in a chat or a screenshot cannot be checked against the code.
+- Nothing tells you which files have no map at all.
+- An agent can quietly rewrite a design decision that a human owns.
+
+## How VisuCode solves it
+
+VisuCode puts the map in the repo as plain YAML and Markdown files. The files
+sit in `.vibemap/`, so they travel with the code, go through code review and
+live in git history.
+
+- Every real node points to a file and symbol in your code. `vibemap check`
+  checks those links against the scanner, so a moved file or deleted symbol
+  fails the check.
+- An agent gets a short context digest for the area it is editing, not the
+  whole map. It sends small patch operations, runs the check, and records a
+  change entry with why, how and what to watch out for.
+- A human can open the local viewer to read the maps, edit labels and notes,
+  pin nodes, view diffs, browse history and see coverage gaps.
+- Locks mark nodes that a human owns. An agent edit to a locked node fails.
+- The layout engine places nodes for you. Nobody writes coordinates by hand.
+
+## Features
+
+- Maps in YAML: graph, sequence, ERD and Mermaid sources.
+- Evidence refs to real files and symbols, checked by the CLI.
+- Local viewer with view and edit modes.
+- Node styles: shape, colour and icon. The viewer has a style editor.
+- Walkthrough steps for user facing flows.
+- Change log with what changed, why, how it works and watch out sections.
+- Visual diff between a change and the current map.
+- Timeline from git commits and local journal snapshots.
+- Phases with progress, snapshots and a canvas filter.
+- Notes for long decisions, linked to maps and nodes.
+- Coverage report and mapping suggestions with copyable agent prompts.
+- Agent rules for common coding tools, Claude Code hooks and an MCP server.
+- Exports to SVG, PNG, Mermaid, Markdown, Excalidraw and a static site.
+- Local server with a per-session token and no network calls.
+
+## Screenshots
+
+![VisuCode viewer showing a graph map with the inspector open](docs/images/viewer-overview.png)
+
+The overview map with the node inspector and evidence counts.
+
+![Edit mode with the node style editor](docs/images/viewer-edit.png)
+
+Edit mode. Change labels, status, refs and the look of a node.
+
+![Change log with a visual diff](docs/images/viewer-changes.png)
+
+The change log. Each entry explains why the map changed.
+
+![Visual diff between a past change and the current map](docs/images/viewer-diff.png)
+
+A visual diff marks added, removed and modified nodes.
 
 ## Requirements
 
-- Node.js **22 or newer**. This is enforced by `engines.node` in
-  `package.json`; development happens on Node 25.
+- Node.js 22 or newer.
 - Windows, macOS or Linux.
-- Git is optional but needed for timeline/diff/PR summaries.
+- Git is optional. Timeline, diff and PR summaries use git when it exists.
+- A local Chrome install is needed for the browser tests.
 
-## Build from this checkout
+## Install
+
+The package is not published to npm, so install it from the repo. The command
+keeps the name `vibemap`.
 
 ```bash
+git clone https://github.com/TheDeductor/visu-code.git
+cd visu-code
 npm install
 npm run build
-npm test
-```
-
-`npm run build` produces `dist/cli.js` and the viewer in `dist/web`.
-
-## Install the command
-
-The npm name `vibemap` is already taken and this package is `private: true`, so
-it is not published. Install the binary from your checkout instead:
-
-```bash
-npm run build
-npm link          # in this repository
+npm link
 vibemap --version
 ```
 
-If you would rather not link it, call the build output directly:
+If you do not want to run `npm link`, call the build output directly:
 
 ```bash
 node /path/to/visu-code/dist/cli.js --version
 ```
 
-Every command below works either way; substitute
-`node /path/to/visu-code/dist/cli.js` for `vibemap`.
+Every command in this README works either way.
 
-## Quick start
+## Try the demo
 
-### Try the bundled fixture
+The repo includes a small demo project at `fixtures/ts-web`.
 
 ```bash
 vibemap --root fixtures/ts-web check
@@ -67,159 +111,130 @@ vibemap --root fixtures/ts-web context --area auth
 vibemap --root fixtures/ts-web view
 ```
 
-`view` prints a `127.0.0.1` URL with a one-session token and opens the browser.
-Stop it with `Ctrl+C`. The fixture project is under `fixtures/ts-web` and shows a
-graph map, note, phases, journal, git timeline and locked/rebase behavior.
+`view` prints a local URL with a one-session token and opens your browser.
+Press `Ctrl+C` to stop it.
 
-### Add VisuCode to your project
+## Add VisuCode to your project
+
+Run these steps inside your project folder.
 
 ```bash
 cd /path/to/your-project
-vibemap init --agents generic
+
+# 1. Create .vibemap/, the agent guide and optional rules files.
+vibemap init --agents claude-code,codex,cursor,generic
+
+# 2. Scan the code. init already does this, but you can scan again later.
 vibemap scan
-vibemap context --area src/auth
+
+# 3. Write a ready-to-paste mapping prompt for your agent.
 vibemap bootstrap
+
+# 4. Open the viewer.
 vibemap view
 ```
 
-`init` creates `.vibemap/`, the managed rule blocks for the agents you choose and
-`.vibemap/AGENT_GUIDE.md`. It never overwrites your files or commits anything.
+`vibemap bootstrap` writes `.vibemap/BOOTSTRAP_PROMPT.md`. Paste that prompt
+into your agent. The agent creates the overview map, feature maps and notes,
+then runs `vibemap check`.
 
-`bootstrap` then writes a ready-to-paste brief to `.vibemap/BOOTSTRAP_PROMPT.md`
-that tells an agent how to map the existing codebase. Paste it into your agent,
-or print it with `vibemap bootstrap --stdout`.
+The next time you open the viewer, it shows a short tour.
+
+![Welcome tour in the viewer](docs/images/viewer-tour.png)
+
+## Daily loop with an agent
+
+1. The agent runs `vibemap context --area <path>` to read a compact digest.
+2. It changes code and patches the affected maps with `vibemap patch`.
+3. It runs `vibemap check` and fixes every error.
+4. It records the work:
+
+```bash
+vibemap change add \
+  --title "Add login rate limiting" \
+  --why "Repeated password attempts were unlimited." \
+  --maps auth/login-flow \
+  --how "Runs the limiter before the session is created." \
+  --watch-out "Limits are per IP for now." \
+  --type feature
+```
+
+5. You review the change in the viewer, seal it with the commit and push.
+
+## What you can access
+
+### Viewer tabs
+
+- Maps: your tree of maps, canvas, node inspector and edit tools.
+- Changes: change entries with a visual diff and a link to the map.
+- Timeline: git commits and local snapshots for the open map.
+- Phases: roadmap cards with progress, start, finish and snapshot actions.
+- Notes: long decisions rendered next to the map, with editable Markdown.
+- Coverage: mapped files, unmapped files and gaps worth mapping.
+
+Full viewer details with screenshots are in [GUIDE.md](GUIDE.md).
+
+### Common commands
+
+| Command | What it does |
+| --- | --- |
+| `vibemap init` | Create `.vibemap/`, agent guide and agent rules |
+| `vibemap bootstrap` | Write a mapping prompt for an agent |
+| `vibemap scan` | Index routes, models, env names, deps and symbols |
+| `vibemap context` | Short map digest for an area or map |
+| `vibemap view` | Start the local viewer and live server |
+| `vibemap check` | Validate maps, refs, layout, locks and drift |
+| `vibemap drift` | Show code changed since the map was touched |
+| `vibemap suggest` | Suggest gaps worth mapping |
+| `vibemap patch` | Apply checked, atomic map edits |
+| `vibemap map new` | Create a valid map skeleton |
+| `vibemap inspect` | Layout and geometry report for a map |
+| `vibemap change` | Add, list, show and seal change entries |
+| `vibemap phase` | Add, start and finish roadmap phases |
+| `vibemap lock` / `unlock` | Protect a node from agent edits |
+| `vibemap render` | Export one map to SVG, PNG, Mermaid, Markdown or Excalidraw |
+| `vibemap export` | Write a read-only static site of all maps |
+| `vibemap pr-summary` | Markdown summary of map changes for a pull request |
+| `vibemap hook` | Hook entry points for post-edit, stop and commits |
+| `vibemap mcp` | Run the MCP stdio server |
+| `vibemap agents` | List, add and sync rules files for agents |
+| `vibemap doctor` | Check the environment and config |
+| `vibemap migrate` / `eject` | Upgrade files or remove agent rules |
+
+Run `vibemap <command> --help` for options. Global flags are `--root <dir>`,
+`--json` and `--yes`.
+
+### Files in `.vibemap/`
+
+- `maps/**/*.vmap.yaml`: maps.
+- `notes/*.md`: long explanations.
+- `changes/*.md`: change entries.
+- `layouts/**/*.layout.json`: pinned positions, notes and viewport. The tool owns this.
+- `locks.json`: nodes owned by a human.
+- `phases.yaml`: roadmap phases.
+- `config.yaml`, `theme.yaml`: project settings and diagram look.
+- `AGENT_GUIDE.md`, `BOOTSTRAP_PROMPT.md`: instructions for agents.
+- `.cache/`: scanner cache, journal and server token. This folder is gitignored.
+
+Commit everything except `.cache/`.
 
 ### Agent integration
 
-- **Rules:** `init --agents claude-code,codex,cursor,generic` writes guarded blocks
-  into each agent's instruction file. `vibemap agents sync` rewrites them later.
-- **Claude Code hooks:** `init --agents claude-code` adds a fast post-edit hook and a
-  stop gate. `hook post-edit` records touched files; `hook stop` exits `2` while
-  drift remains.
-- **MCP:** register a stdio server, then use the `vibemap_*` tools. With the
-  `vibemap` binary on `PATH`:
+- Rules blocks: `vibemap init --agents claude-code,codex,cursor,gemini,windsurf,aider,generic,copilot`.
+- Claude Code hooks: installed by `init --agents claude-code`. Use `--no-hooks` to skip them.
+- MCP: register `vibemap --root /path/to/project mcp` as a stdio server.
+- Bootstrap prompt: `vibemap bootstrap --stdout` prints it to the terminal.
 
-```json
-{
-  "mcpServers": {
-    "vibemap": {
-      "command": "vibemap",
-      "args": ["--root", "/absolute/path/to/project", "mcp"]
-    }
-  }
-}
-```
+### Documentation links
 
-Without a global install, point it at the build output instead:
-
-```json
-{
-  "mcpServers": {
-    "vibemap": {
-      "command": "node",
-      "args": ["/absolute/path/to/visu-code/dist/cli.js", "--root", "/absolute/path/to/project", "mcp"]
-    }
-  }
-}
-```
-
-- **Bootstrap:** `vibemap bootstrap` writes the prompt file;
-  `vibemap bootstrap --stdout` prints it to the terminal.
-
-After changing code, an agent should run `vibemap context --area <path>`, patch
-the affected map, run `vibemap check`, and finish with `vibemap change add`.
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `init` | Create `.vibemap/`, agent rules, hooks |
-| `bootstrap` | Write a ready-to-paste mapping prompt for an agent |
-| `scan` | Inventory routes, models, env names, deps, symbols (never secret values) |
-| `context` | Compact digest for an area or map |
-| `view` | Local authenticated viewer |
-| `check` | Validate maps, evidence, coverage, locks, drift |
-| `drift` | Show code changed since maps were touched |
-| `inspect` | Geometry/layout diagnostics for a map |
-| `patch` | Apply validated ops (comment-preserving, atomic) |
-| `lock` / `unlock` | Human ownership lock on a node |
-| `change add/list/show/seal` | Change log tied to map deltas and commits |
-| `phase` | Roadmap phases and git snapshots |
-| `history` / `diff` | Map timeline and semantic diff |
-| `render` | Export SVG, Mermaid, Markdown, Excalidraw, or a static HTML site |
-| `pr-summary` | Reviewer summary of map changes since a base branch |
-| `hook` | Agent hook entrypoints |
-| `mcp` | MCP stdio server |
-| `agents` | Detect, add or resync agent rule blocks |
-| `doctor`, `migrate`, `eject` | Diagnostics and lifecycle |
-
-Global flags: `--root <dir>`, `--json`, `--yes`. Exit codes: `0` ok, `1` usage,
-`2` validation/drift, `3` environment, `4` internal.
-
-Run `vibemap <command> --help` for details.
-
-## Inspect and edit in the viewer
-
-- `V` view, `E` edit, `F` fit, `?` shortcuts, `/` search, `Cmd/Ctrl+K` search.
-- Select a node for evidence, code refs, connections and change history.
-- In edit mode: drag to pin, **Connect** two nodes, `+ Node`, sticky notes,
-  annotations, comments, delete.
-- Changes, Timeline, Phases, Notes and Coverage tabs are first-class.
-- Locked nodes show a lock badge; the inspector locks/unlocks.
-- Conflicts on disk show a banner; your unsaved node edit is retained.
-
-## Files and formats
-
-See [docs/FORMAT.md](docs/FORMAT.md). In short:
-
-- `.vibemap/maps/**/*.vmap.yaml`: maps.
-- `.vibemap/notes/*.md`: long-form decisions.
-- `.vibemap/changes/*.md`: change log with `why`, `how`, `watch out`.
-- `.vibemap/layouts/**/*.layout.json`: pinned positions, annotations, viewport.
-- `.vibemap/locks.json`, `phases.yaml`, `config.yaml`, `theme.yaml`.
-- `.vibemap/.cache/`: gitignored scanner cache, journal, pending hook files.
-
-Everything except `.vibemap/.cache/` is meant to be committed. Hand edits to maps
-are allowed; run `vibemap check --fix` for safe repairs.
-
-## Security model
-
-See [docs/SECURITY.md](docs/SECURITY.md). Defaults: loopback only, random
-per-session token, Host and Origin checks, path confinement outside `.vibemap`,
-secret-like files inventoried without reading values.
-
-## Architecture
-
-- `src/core`: schemas, safe paths, YAML ops, validation, scanner, evidence,
-  layout, history/diff, render, phases, notes, locks, lifecycle.
-- `src/server`: native `http` + `ws`, auth checks, watcher, REST/API.
-- `src/cli`: thin fast hook entrypoint plus Commander CLI.
-- `src/agent-kit`: guide, rules, hooks, MCP.
-- `viewer`: React + Vite, custom accessible SVG canvas.
-- `test`: 127 Vitest tests in 20 files, including one Playwright screenshot test
-  that launches an installed Chrome.
-
-### Layout engine
-
-The default layout path is the custom engine in `src/core/layout.ts`. It needs no
-external layout library at runtime:
-
-- **Compound hierarchical ranking:** Bottom-up sizing collapses groups into super-nodes; inter-group edges become weighted super-edges. Ranks are ordered with 4+ sweeps of barycentric heuristics plus adjacent swap refinement.
-- **Group isolation and zero overlap:** Group boundaries are computed from member extents plus `groupPad` before placement, so containment is non-overlapping by construction.
-- **Long-edge dummy channels:** Edges spanning multiple ranks allocate dummy nodes during layer ordering, so edges do not cut through intermediate nodes.
-- **Aspect-ratio folding:** Diagrams wider than 2.2:1 with three or more ranks wrap into balanced sub-rows to stay near 2:1.
-- **Obstacle-aware orthogonal routing:** Edge paths use distributed ports (14 px or more apart) and an A* track router to produce rounded-corner orthogonal polylines that avoid nodes.
-- **Collision-free labels:** Label placements are tested against nodes, headers and neighbouring labels, with progressive fallback and truncation.
-- **ERD and sequence layouts:** ERD graphs use degree-sorted grid clustering with PK/FK field attachment; sequence diagrams space participants by message label width.
-- **Diagnostics:** `layoutQuality()` metrics are available through `vibemap inspect <map>`.
-
-An ELK-based engine (`src/core/layout-elk.ts`, `elkjs`) is kept as an opt-in
-alternative and is imported lazily, so it is not part of the default bundle or
-the default layout path.
-
-Deliberate deviations from the original spec: a native deterministic SVG canvas
-instead of Excalidraw/ELK for the default path (the Excalidraw exporter remains),
-native `http`/`ws` instead of Fastify, and npm because pnpm was unavailable.
+- [Full usage guide with screenshots](GUIDE.md)
+- [Map and file format](docs/FORMAT.md)
+- [Security model](docs/SECURITY.md)
+- [Agent integration notes](docs/AGENTS.md)
+- [Changelog](CHANGELOG.md)
+- [License](LICENSE)
+- [Repository](https://github.com/TheDeductor/visu-code)
+- [Issues](https://github.com/TheDeductor/visu-code/issues)
 
 ## Development
 
@@ -227,12 +242,16 @@ native `http`/`ws` instead of Fastify, and npm because pnpm was unavailable.
 npm run typecheck
 npm test
 npm run build
-npm run dev:web              # viewer against a running server
+npm run dev:web
 ```
 
-`npm run check` runs typecheck plus the test suite. `test/layout/screens.test.ts`
-regenerates screenshots into the gitignored `docs/screens` folder and needs the
-build plus a local Chrome install.
+`npm run check` runs the typecheck and the test suite. The Playwright tests
+build their own temp project and use your installed Chrome.
+
+## Status
+
+VisuCode is a working pre-1.0 project. The core, viewer and agent tools work,
+but treat every generated map as reviewable evidence, not as the final word.
 
 ## License
 
