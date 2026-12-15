@@ -14,6 +14,11 @@ import type {
   MapDiff,
   MapLayoutSidecar,
   MapSummary,
+  NodeAppearancePatch,
+  NodeColor,
+  NodeIconRef,
+  NodePatch,
+  NodeShapeName,
   PatchOp,
   Phase,
   Suggestion,
@@ -32,7 +37,7 @@ import { ActivityPanel, ChangesPanel, CoveragePanel, NotesPanel, PhasesPanel, Pr
 import { AddNodeModal, EdgeModal, NewMapModal, PromptModal, SearchModal, SettingsModal, ShortcutsModal, StickyModal, TourModal } from './components/Modals';
 import { EmptyState, Spinner, Toast } from './components/ui';
 import { Icon, VisuCodeMark } from './components/icons';
-import { classNames, copyText, mapIdFromIssueFile } from './util';
+import { applyAppearance, classNames, copyText, mapIdFromIssueFile } from './util';
 
 type ModalState =
   | { kind: 'new-map' }
@@ -137,6 +142,7 @@ export function App({
   const [phaseFilter, setPhaseFilter] = useState<string | null>(null);
   const [pendingDetail, setPendingDetail] = useState<PendingDetail | null>(null);
   const [pendingNode, setPendingNode] = useState<{ map: string; node: string } | null>(null);
+  const [stylePreview, setStylePreview] = useState<Record<string, NodeAppearancePatch>>({});
 
   const detailRef = useRef<MapDetail | null>(null);
   const sidecarRef = useRef<MapLayoutSidecar | null>(null);
@@ -457,17 +463,51 @@ export function App({
 
   const theme = detail?.theme ?? project?.theme;
   const activeMap = historical?.map ?? detail?.map ?? null;
-  const activeLayout = useMemo(() => {
-    if (!activeMap || !theme) return null;
+  const styledActiveMap = useMemo(() => {
+    if (!activeMap || activeMap.type !== 'graph' || historical) return activeMap;
+    if (!Object.keys(stylePreview).length) return activeMap;
+    return {
+      ...activeMap,
+      nodes: activeMap.nodes.map((node) => applyAppearance(node, stylePreview[node.id])),
+    };
+  }, [activeMap, stylePreview, historical]);
+  const layoutEngine = styledActiveMap?.layoutEngine ?? theme?.layoutEngine ?? 'legacy';
+  const layoutKey = `${detail?.id ?? ''}:${historical?.rev ?? ''}`;
+  const syncLayout = useMemo(() => {
+    if (!styledActiveMap || !theme) return null;
     try {
-      return layoutMap(activeMap, theme, {
+      return layoutMap(styledActiveMap, theme, {
         sidecar: historical ? null : sidecar,
         previous: previousLayouts.current[`${detail?.id ?? ''}:${historical?.rev ?? ''}`] ?? null,
       });
     } catch {
       return null;
     }
-  }, [activeMap, theme, sidecar, historical, detail?.id]);
+  }, [styledActiveMap, theme, sidecar, historical, detail?.id]);
+  // ELK is async (elkjs), so maps that opt in keep their own layout state. The
+  // sync layout stays on screen until ELK lands, then replaces it.
+  const [elkLayout, setElkLayout] = useState<{ key: string; layout: LayoutResult } | null>(null);
+  useEffect(() => {
+    if (!styledActiveMap || !theme || layoutEngine !== 'elk' || historical) {
+      setElkLayout(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { layoutMapAsync } = await import('@core/layout-engine');
+        const next = await layoutMapAsync(styledActiveMap, theme, { engine: 'elk' });
+        if (!cancelled) setElkLayout({ key: layoutKey, layout: next });
+      } catch {
+        if (!cancelled) setElkLayout(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [styledActiveMap, theme, layoutEngine, historical, layoutKey]);
+  const activeLayout =
+    layoutEngine === 'elk' && !historical && elkLayout?.key === layoutKey ? elkLayout.layout : syncLayout;
 
   useEffect(() => {
     if (activeLayout && detail?.id) {
@@ -632,13 +672,29 @@ export function App({
   }, []);
 
   const updateNode = useCallback(
-    async (id: string, set: Partial<VibeNode>) => {
+    async (id: string, set: NodePatch) => {
       await runOps([{ op: 'update_node', id, set }]);
       setSelectedNodeId(id);
       toast('Node saved and locked.', 'ok');
     },
     [runOps, toast],
   );
+
+  const previewStyle = useCallback((id: string, patch: NodeAppearancePatch | null) => {
+    setStylePreview((current) => {
+      if (!patch) {
+        if (!(id in current)) return current;
+        const next = { ...current };
+        delete next[id];
+        return next;
+      }
+      return { ...current, [id]: { ...current[id], ...patch } };
+    });
+  }, []);
+
+  useEffect(() => {
+    setStylePreview({});
+  }, [selectedMapId]);
 
   const deleteNode = useCallback(async (id: string) => {
     setDeleteConfirmNodeId(id);
@@ -672,7 +728,15 @@ export function App({
   );
 
   const createNode = useCallback(
-    async (node: { label: string; kind: string; status: string; description?: string }) => {
+    async (node: {
+      label: string;
+      kind: string;
+      status: string;
+      description?: string;
+      shape?: NodeShapeName;
+      color?: NodeColor;
+      icon?: NodeIconRef;
+    }) => {
       const result = await runOps([
         {
           op: 'add_node',
@@ -681,6 +745,9 @@ export function App({
             kind: node.kind as VibeNode['kind'],
             status: node.status as VibeNode['status'],
             ...(node.description ? { description: node.description } : {}),
+            ...(node.shape ? { shape: node.shape } : {}),
+            ...(node.color ? { color: node.color } : {}),
+            ...(node.icon ? { icon: node.icon } : {}),
           },
         },
       ]);
@@ -1261,6 +1328,7 @@ export function App({
                     beginner={beginner}
                     fitNonce={fitNonce}
                     diff={diffCanvas}
+                    styleOverrides={stylePreview}
                     readOnly={!!historical}
                   />
                 ) : (
@@ -1386,6 +1454,7 @@ export function App({
             changes={changes}
             onSelectNode={(id) => setSelectedNodeId(id || null)}
             onUpdateNode={updateNode}
+            onPreviewStyle={previewStyle}
             onDeleteNode={deleteNode}
             onLock={toggleLock}
             onStartWalkthrough={startWalkthrough}

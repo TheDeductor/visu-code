@@ -626,6 +626,16 @@ function formatElkTable(rows: BenchRow[]): string {
   return [fmtRow(headers), sep, ...data.map(fmtRow)].join('\n');
 }
 
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/** One warm-up run, then five timed runs; returns the median milliseconds. */
+const TIMED_RUNS = 5;
+
 function percentile95(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -639,9 +649,15 @@ async function main(): Promise<void> {
   const wrappedMaps: string[] = [];
 
   for (const entry of corpus) {
-    const t0 = performance.now();
-    const layout = layoutMap(entry.map, entry.theme, { sidecar: entry.sidecar ?? null });
-    const ms = performance.now() - t0;
+    // Warm-up run (JIT, font metrics, caches), then median of timed runs.
+    let layout = layoutMap(entry.map, entry.theme, { sidecar: entry.sidecar ?? null });
+    const samples: number[] = [];
+    for (let i = 0; i < TIMED_RUNS; i++) {
+      const t0 = performance.now();
+      layout = layoutMap(entry.map, entry.theme, { sidecar: entry.sidecar ?? null });
+      samples.push(performance.now() - t0);
+    }
+    const ms = median(samples);
 
     if (layout.type !== 'graph') continue;
     if (didWrapSuperRows(entry, layout)) wrappedMaps.push(entry.id);

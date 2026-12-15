@@ -2,8 +2,9 @@ import ELK from 'elkjs/lib/elk.bundled.js';
 import type { ElkExtendedEdge, ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js';
 import type { Direction, GraphLayout, GraphMap, LayoutBox, LayoutEdge, LayoutGroup, Theme } from './types.js';
 import { edgeId, layoutMap, measureNodeBox, type LayoutOptions } from './layout.js';
-import { labelFontSize, wrapText, NODE_PADDING_X } from './theme.js';
+import { iconSpaceFor, labelFontSize, shapeForNode, shapeInset, wrapText, NODE_PADDING_X } from './theme.js';
 import { polylinePath } from './geometry.js';
+import { edgeLabelBox, type LabelBox } from './label-box.js';
 import type { LayoutEngine } from './layout-engine.js';
 
 export type ElkNodePlacement = 'BRANDES_KOEPF' | 'LINEAR_SEGMENTS' | 'NETWORK_SIMPLEX';
@@ -44,18 +45,82 @@ function elkDirection(direction: Direction): string {
   }
 }
 
-function edgeLabelPosition(points: ElkPoint[]): ElkPoint {
-  let best = { len: -1, a: points[0]!, b: points[1]! };
+interface ElkSegment {
+  a: ElkPoint;
+  b: ElkPoint;
+  len: number;
+}
+
+function segmentsOf(points: ElkPoint[]): ElkSegment[] {
+  const segments: ElkSegment[] = [];
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i]!;
     const b = points[i + 1]!;
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len > best.len) best = { len, a, b };
+    segments.push({ a, b, len: Math.hypot(b.x - a.x, b.y - a.y) });
   }
-  const mid = { x: (best.a.x + best.b.x) / 2, y: (best.a.y + best.b.y) / 2 };
-  const dx = best.b.x - best.a.x;
-  const dy = best.b.y - best.a.y;
-  return Math.abs(dx) >= Math.abs(dy) ? { x: mid.x, y: mid.y - 12 } : { x: mid.x + 12, y: mid.y };
+  return segments.sort((one, two) => two.len - one.len);
+}
+
+/** Point at `t` along a segment, nudged `offset` px off it so text clears the wire. */
+function anchorAt(segment: ElkSegment, t: number, offset = 12): ElkPoint {
+  const x = segment.a.x + (segment.b.x - segment.a.x) * t;
+  const y = segment.a.y + (segment.b.y - segment.a.y) * t;
+  const dx = segment.b.x - segment.a.x;
+  const dy = segment.b.y - segment.a.y;
+  return Math.abs(dx) >= Math.abs(dy) ? { x, y: y - offset } : { x: x + offset, y };
+}
+
+function boxesOverlap(a: LabelBox, b: LabelBox): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/**
+ * ELK routes labelled edges through shared trunks, so the midpoint of the
+ * longest segment often stacks two or three labels on the same spot. Walk the
+ * segments and fractions until a label box hits no node, group header or
+ * already placed label; fall back to the first candidate.
+ */
+function placeEdgeLabels(edges: LayoutEdge[], nodes: LayoutBox[], groups: LayoutGroup[]): void {
+  const obstacles: LabelBox[] = nodes.map((node) => ({ x: node.x, y: node.y, w: node.w, h: node.h }));
+  const headers: LabelBox[] = groups.map((group) => ({ x: group.x, y: group.y, w: group.w, h: 44 }));
+  const placed: LabelBox[] = [];
+  const fractions = [0.5, 0.35, 0.65, 0.2, 0.8];
+  const offsets = [12, -12, 26, -26, 44, -44, 60, -60];
+
+  for (const edge of edges) {
+    if (!edge.labelLines.length) continue;
+    const segments = segmentsOf(edge.points);
+    if (!segments.length) continue;
+
+    let bestPos = anchorAt(segments[0]!, 0.5);
+    let bestBox = edgeLabelBox({ labelLines: edge.labelLines, labelPos: bestPos });
+    let resolved = false;
+
+    for (const segment of segments) {
+      for (const t of fractions) {
+        for (const offset of offsets) {
+          const pos = anchorAt(segment, t, offset);
+          const box = edgeLabelBox({ labelLines: edge.labelLines, labelPos: pos });
+          if (!box) continue;
+          if (
+            !obstacles.some((obstacle) => boxesOverlap(box, obstacle)) &&
+            !headers.some((header) => boxesOverlap(box, header)) &&
+            !placed.some((other) => boxesOverlap(box, other))
+          ) {
+            bestPos = pos;
+            bestBox = box;
+            resolved = true;
+            break;
+          }
+        }
+        if (resolved) break;
+      }
+      if (resolved) break;
+    }
+
+    edge.labelPos = { x: round(bestPos.x), y: round(bestPos.y) };
+    if (bestBox) placed.push(bestBox);
+  }
 }
 
 function directionOf(map: GraphMap, options: ElkLayoutOptions): Direction {
@@ -80,13 +145,14 @@ export async function layoutGraphElk(
   for (const node of map.nodes) {
     const side = sidecar?.nodes[node.id];
     if (side) {
+      const textWidth = Math.max(60, side.w - NODE_PADDING_X * 2 - iconSpaceFor(node) - shapeInset(shapeForNode(node)).xExtra);
       dims.set(node.id, {
         w: side.w,
         h: side.h,
-        lines: wrapText(node.label, Math.max(60, side.w - NODE_PADDING_X * 2), labelFontSize(theme)),
+        lines: wrapText(node.label, textWidth, labelFontSize(theme)),
       });
     } else {
-      dims.set(node.id, measureNodeBox(node.label, node.kind, theme));
+      dims.set(node.id, measureNodeBox(node.label, node.kind, theme, 0, theme.minNodeSize.w, theme.minNodeSize.h, { shape: node.shape, icon: node.icon }));
     }
   }
 
@@ -194,9 +260,14 @@ export async function layoutGraphElk(
     'elk.padding': '[top=30,left=30,bottom=30,right=30]',
     'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
     'elk.layered.nodePlacement.strategy': options.nodePlacement ?? 'BRANDES_KOEPF',
-    'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
     'elk.separateConnectedComponents': 'false',
   };
+  // elkjs 0.12 throws "Cannot read properties of undefined (reading 'a')"
+  // inside its ordering phase when model order is set on a compound graph
+  // (INCLUDE_CHILDREN), see eclipse-elk/elk#1182. Model order is only safe
+  // once the graph is flat, so compound maps keep ELK's own ordering.
+  const compound = rootChildren.some((child) => child.id.startsWith('g:'));
+  if (!compound) layoutOptions['elk.layered.considerModelOrder.strategy'] = 'NODES_AND_EDGES';
 
   const elk = new ELK();
   const result = (await elk.layout(root, { layoutOptions })) as ElkNode;
@@ -234,6 +305,7 @@ export async function layoutGraphElk(
         y: round(y),
         w: round(node.width ?? 0),
         h: round(node.height ?? 0),
+        color: group.color,
       });
     }
     for (const child of node.children ?? []) walk(child, x, y);
@@ -255,6 +327,7 @@ export async function layoutGraphElk(
         y: round(minY - padTop),
         w: round(maxX - minX + padX * 2),
         h: round(maxY - minY + padTop + padBottom),
+        color: group.color,
       });
     }
   }
@@ -280,7 +353,7 @@ export async function layoutGraphElk(
       ].map((point) => ({ x: offset.x + point.x, y: offset.y + point.y }));
       if (points.length < 2) continue;
 
-      const labelPos = edgeLabelPosition(points);
+      const labelPos = anchorAt(segmentsOf(points)[0]!, 0.5);
 
       layoutEdges.push({
         id: meta.id,
@@ -297,16 +370,23 @@ export async function layoutGraphElk(
     for (const child of container.children ?? []) collectEdges(child);
   };
   collectEdges(result);
+  placeEdgeLabels(layoutEdges, layoutNodes, layoutGroups);
+
+  const labelBoxes = layoutEdges
+    .map((edge) => edgeLabelBox(edge))
+    .filter((box): box is LabelBox => !!box);
 
   const maxX = Math.max(
     0,
     ...layoutNodes.map((node) => node.x + node.w),
     ...layoutGroups.map((group) => group.x + group.w),
+    ...labelBoxes.map((box) => box.x + box.w),
   );
   const maxY = Math.max(
     0,
     ...layoutNodes.map((node) => node.y + node.h),
     ...layoutGroups.map((group) => group.y + group.h),
+    ...labelBoxes.map((box) => box.y + box.h),
   );
 
   return {

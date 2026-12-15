@@ -5,17 +5,22 @@ import type {
   LayoutBox,
   LayoutEdge,
   LayoutResult,
+  NodeAppearancePatch,
+  NodeShapeName,
   SequenceLayout,
   Theme,
   VibeAnnotation,
   VibeMap,
 } from '@core/types';
-import { shapeForKind, labelFontSize, wrapText } from '@core/theme';
+import { NODE_ICON_GAP, NODE_ICON_SIZE, labelFontSize, measureText, resolveNodeVisual, wrapText, type NodeVisual } from '@core/theme';
+import { shapeGeometry, shapeTextOffset } from '@core/shape-geometry';
+import { iconPaths } from '@core/diagram-icons';
 import { layoutEdgePath } from '@core/geometry';
 import { Button } from '@astryxdesign/core/Button';
 import type { MapDetail } from '../api';
 import { Icon } from '../components/icons';
-import { fillForKindToken, strokeForEvidence } from './palette';
+import { applyAppearance } from '../util';
+import { accentFill, accentStroke, strokeForEvidence } from './palette';
 
 interface DragNode {
   id: string;
@@ -52,6 +57,7 @@ interface CanvasProps {
   beginner: boolean;
   fitNonce: number;
   diff?: { states: Record<string, 'added' | 'removed' | 'modified'>; ghosts: LayoutBox[] } | null;
+  styleOverrides?: Record<string, NodeAppearancePatch>;
   readOnly?: boolean;
   onZoom?: (zoom: number) => void;
 }
@@ -73,7 +79,7 @@ function NodeShape({
   strokeWidth,
 }: {
   box: LayoutBox;
-  shape: string;
+  shape: NodeShapeName;
   fill: string;
   stroke: string;
   dash?: string;
@@ -87,32 +93,21 @@ function NodeShape({
     strokeLinejoin: 'round' as const,
     strokeLinecap: 'round' as const,
   };
-  if (shape === 'ellipse') {
-    return <ellipse cx={box.x + box.w / 2} cy={box.y + box.h / 2} rx={box.w / 2} ry={box.h / 2} {...common} />;
+  const geometry = shapeGeometry(shape, box);
+  if (geometry.type === 'ellipse') {
+    return <ellipse cx={geometry.cx} cy={geometry.cy} rx={geometry.rx} ry={geometry.ry} {...common} />;
   }
-  if (shape === 'diamond') {
-    return (
-      <polygon
-        points={`${box.x + box.w / 2},${box.y} ${box.x + box.w},${box.y + box.h / 2} ${box.x + box.w / 2},${box.y + box.h} ${box.x},${box.y + box.h / 2}`}
-        {...common}
-      />
-    );
+  if (geometry.type === 'rect') {
+    return <rect x={geometry.x} y={geometry.y} width={geometry.w} height={geometry.h} rx={geometry.rx || undefined} {...common} />;
   }
-  if (shape === 'parallelogram') {
-    return (
-      <polygon
-        points={`${box.x + 12},${box.y} ${box.x + box.w},${box.y} ${box.x + box.w - 12},${box.y + box.h} ${box.x},${box.y + box.h}`}
-        {...common}
-      />
-    );
-  }
-  if (shape === 'sticky') {
-    return <path d={`M ${box.x} ${box.y} H ${box.x + box.w - 14} L ${box.x + box.w} ${box.y + 14} V ${box.y + box.h} H ${box.x} Z`} {...common} />;
-  }
-  if (shape === 'rect') {
-    return <rect x={box.x} y={box.y} width={box.w} height={box.h} {...common} />;
-  }
-  return <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={NODE_RADIUS} {...common} />;
+  return (
+    <g>
+      <path d={geometry.d} {...common} />
+      {geometry.cap ? (
+        <ellipse cx={geometry.cap.cx} cy={geometry.cap.cy} rx={geometry.cap.rx} ry={geometry.cap.ry} {...common} />
+      ) : null}
+    </g>
+  );
 }
 
 function EdgeView({ edge, dimmed, markerId }: { edge: LayoutEdge; dimmed: boolean; markerId: string }): React.ReactElement {
@@ -163,21 +158,44 @@ function NodeText({
   node,
   theme,
   beginner,
+  visual,
 }: {
   box: LayoutBox;
   node: Extract<VibeMap, { type: 'graph' }>['nodes'][number];
   theme: Theme;
   beginner: boolean;
+  visual: NodeVisual;
 }): React.ReactElement {
   const fontSize = labelFontSize(theme);
   const lines = box.labelLines;
   const plainLines = beginner && node.plain ? wrapText(node.plain, Math.max(80, box.w - 24), 10.5).slice(0, 2) : [];
+  const textWidth = Math.max(...lines.map((line) => measureText(line, fontSize)), 0);
+  const iconWidth = visual.icon ? NODE_ICON_SIZE + NODE_ICON_GAP : 0;
+  const left = box.x + (box.w - textWidth - iconWidth) / 2;
+  const textX = left + iconWidth + textWidth / 2;
+  const centerY = box.y + box.h / 2 + shapeTextOffset(visual.shape, box);
   const totalHeight = (lines.length - 1) * (fontSize + 3) + (plainLines.length ? plainLines.length * 12 + 4 : 0);
-  const startY = box.y + box.h / 2 - totalHeight / 2 + fontSize * 0.52;
+  const startY = centerY - totalHeight / 2 + fontSize * 0.52;
+  const iconOpacity = node.status === 'deprecated' ? 0.65 : 1;
   return (
     <g pointerEvents="none">
+      {visual.icon ? (
+        <g
+          transform={`translate(${left} ${centerY - NODE_ICON_SIZE / 2}) scale(${NODE_ICON_SIZE / 24})`}
+          fill="none"
+          stroke={accentStroke(visual.color)}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity={iconOpacity}
+        >
+          {iconPaths(visual.icon).map((d, index) => (
+            <path key={index} d={d} />
+          ))}
+        </g>
+      ) : null}
       <text
-        x={box.x + box.w / 2}
+        x={textX}
         y={startY}
         textAnchor="middle"
         dominantBaseline="middle"
@@ -188,14 +206,14 @@ function NodeText({
         textDecoration={node.status === 'deprecated' ? 'line-through' : undefined}
       >
         {lines.map((line, index) => (
-          <tspan key={index} x={box.x + box.w / 2} dy={index === 0 ? 0 : fontSize + 3}>
+          <tspan key={index} x={textX} dy={index === 0 ? 0 : fontSize + 3}>
             {line}
           </tspan>
         ))}
       </text>
       {plainLines.length ? (
         <text
-          x={box.x + box.w / 2}
+          x={textX}
           y={startY + lines.length * (fontSize + 3) + 1}
           textAnchor="middle"
           fontSize={10.5}
@@ -203,7 +221,7 @@ function NodeText({
           opacity={0.7}
         >
           {plainLines.map((line, index) => (
-            <tspan key={index} x={box.x + box.w / 2} dy={index === 0 ? 0 : 12}>
+            <tspan key={index} x={textX} dy={index === 0 ? 0 : 12}>
               {line}
             </tspan>
           ))}
@@ -273,6 +291,7 @@ export function MapCanvas(props: CanvasProps): React.ReactElement {
     beginner,
     fitNonce,
     diff,
+    styleOverrides,
     readOnly,
     onZoom,
   } = props;
@@ -287,7 +306,22 @@ export function MapCanvas(props: CanvasProps): React.ReactElement {
   const parentMap = detail.map;
   const graphMap = parentMap.type === 'graph' ? parentMap : null;
   const nodeById = useMemo(() => new Map<string, import('@core/types').VibeNode>((graphMap?.nodes ?? []).map((node) => [node.id, node] as const)), [graphMap]);
-  const focusSet = walkthroughFocus ? new Set(walkthroughFocus) : null;
+  const walkthroughSet = useMemo(() => (walkthroughFocus ? new Set(walkthroughFocus) : null), [walkthroughFocus]);
+  const selectionSet = useMemo(() => {
+    if (!selectedNodeId || !graphMap) return null;
+    const ids = new Set([selectedNodeId]);
+    for (const edge of graphMap.edges) {
+      if (edge.from === selectedNodeId) ids.add(edge.to);
+      else if (edge.to === selectedNodeId) ids.add(edge.from);
+    }
+    return ids;
+  }, [selectedNodeId, graphMap]);
+  const focusSet = walkthroughSet ?? selectionSet;
+  const isEdgeDimmed = (edge: LayoutEdge): boolean => {
+    if (walkthroughSet) return !(walkthroughSet.has(edge.from) && walkthroughSet.has(edge.to));
+    if (selectedNodeId) return edge.from !== selectedNodeId && edge.to !== selectedNodeId;
+    return false;
+  };
 
   const [floorApplied, setFloorApplied] = useState(false);
   const lastLayoutSizeRef = useRef<{ w: number; h: number }>({ w: layout.width, h: layout.height });
@@ -500,27 +534,32 @@ export function MapCanvas(props: CanvasProps): React.ReactElement {
         <rect className="canvas-bg" width="100%" height="100%" fill="var(--canvas-bg)" />
         <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}>
           {graph
-            ? graph.groups.map((group) => (
-                <g key={group.id} className="vm-group">
-                  <rect
-                    x={group.x}
-                    y={group.y}
-                    width={group.w}
-                    height={group.h}
-                    rx={10}
-                    fill="var(--cnv-group-fill)"
-                    stroke="var(--cnv-group-stroke)"
-                    strokeWidth={1}
-                    strokeDasharray="4 4"
-                  />
-                  <text x={group.x + 12} y={group.y + 20} fontSize={11} fontWeight={600} letterSpacing="0.04em" fill="var(--cnv-group-label)">
-                    {group.label}
-                  </text>
-                </g>
-              ))
+            ? graph.groups.map((group) => {
+                const accent = accentStroke(group.color ?? 'slate');
+                return (
+                  <g key={group.id} className="vm-group">
+                    <rect
+                      x={group.x}
+                      y={group.y}
+                      width={group.w}
+                      height={group.h}
+                      rx={10}
+                      fill={accent}
+                      fillOpacity={0.07}
+                      stroke={accent}
+                      strokeOpacity={0.55}
+                      strokeWidth={1}
+                      strokeDasharray="4 4"
+                    />
+                    <text x={group.x + 12} y={group.y + 20} fontSize={11} fontWeight={600} letterSpacing="0.04em" fill={accent}>
+                      {group.label}
+                    </text>
+                  </g>
+                );
+              })
             : null}
           {graph
-            ? graph.edges.map((edge) => <EdgeView key={edge.id} edge={edge} markerId={markerId} dimmed={!!focusSet && !(focusSet.has(edge.from) && focusSet.has(edge.to))} />)
+            ? graph.edges.map((edge) => <EdgeView key={edge.id} edge={edge} markerId={markerId} dimmed={isEdgeDimmed(edge)} />)
             : null}
           {sequence ? <SequenceScene layout={sequence} markerId={markerId} dimmed={!!focusSet} /> : null}
           {erd ? <ErdScene layout={erd} markerId={markerId} /> : null}
@@ -528,9 +567,11 @@ export function MapCanvas(props: CanvasProps): React.ReactElement {
             ? graph.nodes.map((box) => {
                 const node = nodeById.get(box.id);
                 if (!node) return null;
+                const styledNode = applyAppearance(node, styleOverrides?.[box.id]);
+                const visual = resolveNodeVisual(styledNode);
                 const evidence = detail.evidence[box.id]?.status;
-                const style = strokeForEvidence(evidence, node.status === 'planned', node.kind);
-                const fill = fillForKindToken(node.kind);
+                const style = strokeForEvidence(evidence, styledNode.status === 'planned', styledNode.kind, accentStroke(visual.color));
+                const fill = accentFill(visual.color);
                 const dx = nodeDrag?.id === box.id ? nodeDrag.dx : 0;
                 const dy = nodeDrag?.id === box.id ? nodeDrag.dy : 0;
                 const moved = { ...box, x: box.x + dx, y: box.y + dy };
@@ -580,8 +621,8 @@ export function MapCanvas(props: CanvasProps): React.ReactElement {
                     aria-label={`${node.label}, ${node.kind}${node.status ? `, ${node.status}` : ''}`}
                   >
                     <title>{`${node.label}\n${node.description ?? node.plain ?? ''}`}</title>
-                    <NodeShape box={moved} shape={shapeForKind(node.kind)} fill={fill} stroke={stroke} dash={style.dash} strokeWidth={strokeWidth} />
-                    <NodeText box={moved} node={node} theme={theme} beginner={beginner} />
+                    <NodeShape box={moved} shape={visual.shape} fill={fill} stroke={stroke} dash={style.dash} strokeWidth={strokeWidth} />
+                    <NodeText box={moved} node={styledNode} theme={theme} beginner={beginner} visual={visual} />
                     {locked ? <LockBadge x={moved.x + 7} y={moved.y + 7} /> : null}
                     {evidence && evidence !== 'verified' && evidence !== 'planned' ? (
                       <g pointerEvents="none">
@@ -678,7 +719,7 @@ export function MapCanvas(props: CanvasProps): React.ReactElement {
             return null;
           })}
           {graph
-            ? graph.edges.map((edge) => <EdgeLabelView key={`label-${edge.id}`} edge={edge} dimmed={!!focusSet && !(focusSet.has(edge.from) && focusSet.has(edge.to))} />)
+            ? graph.edges.map((edge) => <EdgeLabelView key={`label-${edge.id}`} edge={edge} dimmed={isEdgeDimmed(edge)} />)
             : null}
         </g>
       </svg>

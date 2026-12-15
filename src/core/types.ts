@@ -50,6 +50,71 @@ export type EdgeKind = (typeof EDGE_KINDS)[number];
 export const NODE_STATUSES = ['planned', 'built', 'deprecated'] as const;
 export type NodeStatus = (typeof NODE_STATUSES)[number];
 
+export const NODE_SHAPES = [
+  'rounded',
+  'rect',
+  'pill',
+  'cylinder',
+  'hexagon',
+  'diamond',
+  'ellipse',
+  'parallelogram',
+  'note',
+] as const;
+export type NodeShapeName = (typeof NODE_SHAPES)[number];
+
+export const NODE_COLORS = [
+  'blue',
+  'violet',
+  'teal',
+  'green',
+  'lime',
+  'amber',
+  'orange',
+  'red',
+  'rose',
+  'slate',
+] as const;
+export type NodeColor = (typeof NODE_COLORS)[number];
+
+export const NODE_ICONS = [
+  'user',
+  'users',
+  'globe',
+  'browser',
+  'mobile',
+  'server',
+  'layers',
+  'package',
+  'function',
+  'code',
+  'file',
+  'database',
+  'queue',
+  'cache',
+  'drive',
+  'cloud',
+  'lock',
+  'key',
+  'mail',
+  'search',
+  'clock',
+  'chart',
+  'shield',
+  'heartbeat',
+  'refresh',
+  'alert',
+  'branch',
+  'gear',
+  'note',
+  'card',
+  'webhook',
+  'link',
+] as const;
+export type NodeIcon = (typeof NODE_ICONS)[number];
+export const NODE_ICON_REFS = [...NODE_ICONS, 'none'] as const;
+export type NodeIconRef = (typeof NODE_ICON_REFS)[number];
+
 export const MAP_TYPES = ['graph', 'sequence', 'erd', 'mermaid'] as const;
 export type MapType = (typeof MAP_TYPES)[number];
 
@@ -83,6 +148,10 @@ export interface VibeNode {
   phase?: string;
   /** Optional map id to open when this node is activated (drill-down). */
   drill?: string;
+  /** Optional presentation overrides. Absent means "auto by kind". */
+  shape?: NodeShapeName;
+  color?: NodeColor;
+  icon?: NodeIconRef;
 }
 
 export interface VibeEdge {
@@ -99,7 +168,25 @@ export interface VibeGroup {
   label: string;
   kind?: GroupKind;
   phase?: string;
+  /** Optional accent for the group panel. Absent means slate. */
+  color?: NodeColor;
 }
+
+/** Presentation fields a person or agent can set on a node. */
+export interface NodeAppearance {
+  shape?: NodeShapeName;
+  color?: NodeColor;
+  icon?: NodeIconRef;
+}
+
+/** Presentation patch; null clears a field back to the kind default. */
+export type NodeAppearancePatch = {
+  shape?: NodeShapeName | null;
+  color?: NodeColor | null;
+  icon?: NodeIconRef | null;
+};
+
+export type NodePatch = Omit<Partial<VibeNode>, 'shape' | 'color' | 'icon'> & NodeAppearancePatch;
 
 export interface WalkthroughStep {
   focus: string[];
@@ -111,6 +198,8 @@ export interface MapBase {
   title: string;
   level?: MapLevel;
   direction?: Direction;
+  /** Per-map layout engine. Falls back to theme.layoutEngine when absent. */
+  layoutEngine?: 'legacy' | 'elk';
   summary?: string;
   phase?: string;
   tags?: string[];
@@ -592,6 +681,7 @@ export interface LayoutGroup {
   y: number;
   w: number;
   h: number;
+  color?: NodeColor;
 }
 
 export interface GraphLayout {
@@ -679,7 +769,7 @@ export interface OpsFile {
 
 export type PatchOp =
   | { op: 'add_node'; node: Partial<VibeNode> & { label: string } }
-  | { op: 'update_node'; id: string; set: Partial<VibeNode> }
+  | { op: 'update_node'; id: string; set: NodePatch }
   | { op: 'remove_node'; id: string }
   | { op: 'rename_node'; id: string; to: string }
   | { op: 'add_edge'; edge: Partial<VibeEdge> & { from: string; to: string } }

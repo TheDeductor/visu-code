@@ -14,10 +14,15 @@ level: feature        # overview | feature | detail
 type: graph           # graph | sequence | erd | mermaid
 summary: One sentence ending in a period.
 direction: right      # right | down | left | up (graph only)
+layoutEngine: legacy  # legacy (default) | elk (graph only)
 ```
 
 Optional: `phase`, `tags`, `notes`, `walkthrough`, `groups`, `participants`,
-`steps`, `fragments`, `entities`, `relations`, `source`.
+`steps`, `fragments`, `entities`, `relations`, `source`, `layoutEngine`.
+
+`layoutEngine` picks the layout engine for one map. It falls back to
+`theme.layoutEngine`, and the CLI `check` scores the map with the engine it
+names.
 
 `level` drives caps: overview 9 soft / 12 hard nodes, feature 10 soft / 16 hard,
 detail 16 soft / 20 hard. Above a level hard cap is an error (`E017`), above 30
@@ -42,6 +47,9 @@ nodes:
     tags: [auth]
     phase: auth-mvp
     drill: auth/login-flow
+    shape: rounded      # optional (auto by kind)
+    color: violet       # optional (auto by kind)
+    icon: globe         # optional (auto by kind), "none" hides
 ```
 
 - Node kinds: `ui`, `page`, `component`, `api`, `service`, `module`, `function`,
@@ -54,6 +62,21 @@ nodes:
 - `refs[].path` is project-relative, no `..`, and must exist. A symbol must exist
   in the scanned TS/Python facts for that path.
 - `lines` are optional and must be a `[start, end]` pair.
+- Appearance: `shape`, `color` and `icon` are optional. Leave them out to derive
+  the look from `kind`; `icon: none` hides the icon. Use `null` in an
+  `update_node` patch to clear a field back to auto.
+- Shapes: `rounded`, `rect`, `pill`, `cylinder`, `hexagon`, `diamond`, `ellipse`,
+  `parallelogram`, `note`.
+- Colours: `blue`, `violet`, `teal`, `green`, `lime`, `amber`, `orange`, `red`,
+  `rose`, `slate`.
+- Icons: `user`, `users`, `globe`, `browser`, `mobile`, `server`, `layers`,
+  `package`, `function`, `code`, `file`, `database`, `queue`, `cache`, `drive`,
+  `cloud`, `lock`, `key`, `mail`, `search`, `clock`, `chart`, `shield`,
+  `heartbeat`, `refresh`, `alert`, `branch`, `gear`, `note`, `card`, `webhook`,
+  `link`.
+- Appearance survives every export except Mermaid and Excalidraw icons: Mermaid
+  maps the shapes and explicit colours, Excalidraw approximates cylinder and
+  hexagon as rectangles and carries no icons.
 
 Edges:
 
@@ -75,9 +98,12 @@ groups:
   - id: backend
     label: Server
     kind: boundary     # boundary | layer | team
+    color: green      # optional, same palette as nodes
 ```
 
 - Group kinds: `boundary`, `layer`, `team`.
+- Group `color` is optional and uses the same colour list as nodes. It tints the
+  panel, border and label.
 
 ## Sequence and ERD
 

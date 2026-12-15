@@ -1,4 +1,4 @@
-import type { Issue } from '@core/types';
+import type { Issue, NodeAppearancePatch, VibeNode } from '@core/types';
 
 export function classNames(...values: Array<string | false | null | undefined>): string {
   return values.filter(Boolean).join(' ');
@@ -93,4 +93,23 @@ export function shortPath(path: string, max = 46): string {
 
 export function promptForFile(file: string): string {
   return `Map ${file}. Read it, decide which existing feature map it belongs to (create one if needed), add a node with refs path+symbol, and connect it to its callers/callees. Then run vibemap check.`;
+}
+
+/** Apply a transient appearance patch. A null value clears the field. */
+export function applyAppearance(node: VibeNode, patch?: NodeAppearancePatch): VibeNode {
+  if (!patch) return node;
+  const next: VibeNode = { ...node };
+  if (patch.shape !== undefined) {
+    if (patch.shape === null) delete next.shape;
+    else next.shape = patch.shape;
+  }
+  if (patch.color !== undefined) {
+    if (patch.color === null) delete next.color;
+    else next.color = patch.color;
+  }
+  if (patch.icon !== undefined) {
+    if (patch.icon === null) delete next.icon;
+    else next.icon = patch.icon;
+  }
+  return next;
 }

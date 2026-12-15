@@ -5,7 +5,11 @@ import {
   GROUP_KINDS,
   MAP_LEVELS,
   MAP_TYPES,
+  NODE_COLORS,
+  NODE_ICON_REFS,
+  NODE_ICONS,
   NODE_KINDS,
+  NODE_SHAPES,
   NODE_STATUSES,
 } from './types.js';
 import { defaultConfig, defaultTheme } from './defaults.js';
@@ -50,6 +54,9 @@ export const NodeSchema = z
     tags: z.array(z.string().min(1)).optional(),
     phase: z.string().min(1).optional(),
     drill: MapIdSchema.optional(),
+    shape: z.enum(NODE_SHAPES).optional(),
+    color: z.enum(NODE_COLORS).optional(),
+    icon: z.enum(NODE_ICON_REFS).optional(),
   })
   .strict();
 
@@ -70,6 +77,7 @@ export const GroupSchema = z
     label: z.string().min(1),
     kind: z.enum(GROUP_KINDS).optional(),
     phase: z.string().min(1).optional(),
+    color: z.enum(NODE_COLORS).optional(),
   })
   .strict();
 
@@ -85,6 +93,7 @@ export const BaseFields = {
   title: z.string().min(1),
   level: z.enum(MAP_LEVELS).optional(),
   direction: z.enum(DIRECTIONS).optional(),
+  layoutEngine: z.enum(['legacy', 'elk']).optional(),
   summary: z.string().optional(),
   phase: z.string().min(1).optional(),
   tags: z.array(z.string().min(1)).optional(),
@@ -481,12 +490,20 @@ const MetaPatchSchema = z
   .strict();
 
 const NodeDraftSchema = NodeSchema.partial().required({ label: true });
+/** update_node accepts null to remove a presentation field. */
+const NodePatchSchema = NodeSchema.partial()
+  .strict()
+  .extend({
+    shape: z.enum(NODE_SHAPES).nullable().optional(),
+    color: z.enum(NODE_COLORS).nullable().optional(),
+    icon: z.enum(NODE_ICON_REFS).nullable().optional(),
+  });
 const EdgeDraftSchema = EdgeSchema.partial().required({ from: true, to: true });
 const EntityDraftSchema = ErdEntitySchema.partial().required({ label: true });
 
 export const PatchOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_node'), node: NodeDraftSchema }).strict(),
-  z.object({ op: z.literal('update_node'), id: IdSchema, set: NodeSchema.partial().strict() }).strict(),
+  z.object({ op: z.literal('update_node'), id: IdSchema, set: NodePatchSchema }).strict(),
   z.object({ op: z.literal('remove_node'), id: IdSchema }).strict(),
   z.object({ op: z.literal('rename_node'), id: IdSchema, to: IdSchema }).strict(),
   z.object({ op: z.literal('add_edge'), edge: EdgeDraftSchema }).strict(),

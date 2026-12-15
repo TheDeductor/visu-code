@@ -18,9 +18,13 @@ import type {
 import {
   NODE_PADDING_X,
   NODE_PADDING_Y,
+  iconSpaceFor,
   labelFontSize,
   labelLineHeight,
+  measureNodeBox,
   measureText,
+  shapeForNode,
+  shapeInset,
   wrapText,
 } from './theme.js';
 import { edgeLabelBox } from './label-box.js';
@@ -75,26 +79,7 @@ function previousByName(previous?: LayoutResult | null): Map<string, { x: number
   return out;
 }
 
-export function measureNodeBox(
-  label: string,
-  kind: string,
-  theme: Theme,
-  incidentDegree = 0,
-  minW = theme.minNodeSize.w,
-  minH = theme.minNodeSize.h
-): { w: number; h: number; lines: string[] } {
-  const fontSize = labelFontSize(theme);
-  const lineHeight = labelLineHeight(theme);
-  const maxText = Math.max(80, theme.maxLabelWidth - NODE_PADDING_X * 2);
-  const lines = wrapText(label, maxText, fontSize);
-  const textWidth = Math.max(...lines.map((line) => measureText(line, fontSize)), 0);
-
-  // Ensure perimeter can fit all incident edges with >= 14px pitch
-  const requiredSpan = incidentDegree > 2 ? (Math.ceil(incidentDegree / 4) + 1) * 16 + 28 : 0;
-  const w = Math.max(minW, requiredSpan, Math.ceil(textWidth + NODE_PADDING_X * 2));
-  const h = Math.max(minH, requiredSpan, Math.ceil(lines.length * lineHeight + NODE_PADDING_Y * 2));
-  return { w, h, lines };
-}
+export { measureNodeBox } from './theme.js';
 
 function cmpCodeUnit(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -580,11 +565,12 @@ function layoutGraph(map: GraphMap, theme: Theme, options: LayoutOptions): Graph
     const side = sidecar?.nodes[node.id];
     if (side) {
       const fontSize = labelFontSize(theme);
-      const lines = wrapText(node.label, Math.max(60, side.w - NODE_PADDING_X * 2), fontSize);
+      const textWidth = Math.max(60, side.w - NODE_PADDING_X * 2 - iconSpaceFor(node) - shapeInset(shapeForNode(node)).xExtra);
+      const lines = wrapText(node.label, textWidth, fontSize);
       dims.set(node.id, { w: side.w, h: side.h, lines });
     } else {
       const deg = incidentDegrees.get(node.id) ?? 0;
-      dims.set(node.id, measureNodeBox(node.label, node.kind, theme, deg));
+      dims.set(node.id, measureNodeBox(node.label, node.kind, theme, deg, theme.minNodeSize.w, theme.minNodeSize.h, { shape: node.shape, icon: node.icon }));
     }
   }
 
@@ -876,6 +862,7 @@ function layoutGraph(map: GraphMap, theme: Theme, options: LayoutOptions): Graph
       y: round(spos.y + PAD),
       w: round(gl.w),
       h: round(gl.h),
+      color: groupDef.color,
     });
 
     const members = membersByGroup.get(gid)!;

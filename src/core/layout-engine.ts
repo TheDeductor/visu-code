@@ -20,8 +20,8 @@ export const legacyEngine: LayoutEngine = {
 };
 
 /**
- * Engine-aware layout. The default stays `legacy`; ELK is opt-in until the
- * comparison numbers are approved. The import is lazy so the viewer bundle
+ * Engine-aware layout. The default stays `legacy`; ELK is opt-in per map
+ * (`layoutEngine: elk`) or per theme. The import is lazy so the viewer bundle
  * does not include elkjs unless the ELK engine is actually requested.
  */
 export async function getLayoutEngine(name: LayoutEngineName = 'legacy'): Promise<LayoutEngine> {

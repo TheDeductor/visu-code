@@ -8,7 +8,10 @@ import type {
   Theme,
   VibeMap,
 } from './types.js';
-import { fillForKind, labelFontSize, measureText, shapeForKind, wrapText } from './theme.js';
+import { ACCENT_COLORS, NODE_ICON_GAP, NODE_ICON_SIZE, labelFontSize, measureText, resolveNodeVisual, wrapText } from './theme.js';
+import { shapeGeometry, shapeTextOffset } from './shape-geometry.js';
+import { iconPaths } from './diagram-icons.js';
+import type { NodeIcon, NodeShapeName } from './types.js';
 import { layoutMap } from './layout.js';
 import { layoutEdgePath } from './geometry.js';
 import { layoutMapAsync, type LayoutEngineName } from './layout-engine.js';
@@ -39,22 +42,27 @@ function svgHaloText(lines: string[], cx: number, cy: number, lineHeight: number
     .join('')}</text>`;
 }
 
-function nodePath(shape: string, box: LayoutBox): string {
-  const { x, y, w, h } = box;
-  switch (shape) {
-    case 'ellipse':
-      return `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"`;
-    case 'diamond':
-      return `<path d="M ${x + w / 2} ${y} L ${x + w} ${y + h / 2} L ${x + w / 2} ${y + h} L ${x} ${y + h / 2} Z"`;
-    case 'parallelogram':
-      return `<path d="M ${x + 16} ${y} L ${x + w} ${y} L ${x + w - 16} ${y + h} L ${x} ${y + h} Z"`;
-    case 'sticky':
-      return `<path d="M ${x} ${y} L ${x + w - 14} ${y} L ${x + w} ${y + 14} L ${x + w} ${y + h} L ${x} ${y + h} Z"`;
-    case 'rounded':
-      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"`;
-    default:
-      return `<rect x="${x}" y="${y}" width="${w}" height="${h}"`;
+function shapeSvg(shape: NodeShapeName, box: LayoutBox, attrs: string): string {
+  const geo = shapeGeometry(shape, box);
+  if (geo.type === 'rect') {
+    const rx = geo.rx ? ` rx="${geo.rx}"` : '';
+    return `<rect x="${geo.x}" y="${geo.y}" width="${geo.w}" height="${geo.h}"${rx} ${attrs}/>`;
   }
+  if (geo.type === 'ellipse') {
+    return `<ellipse cx="${geo.cx}" cy="${geo.cy}" rx="${geo.rx}" ry="${geo.ry}" ${attrs}/>`;
+  }
+  const cap = geo.cap
+    ? `<ellipse cx="${geo.cap.cx}" cy="${geo.cap.cy}" rx="${geo.cap.rx}" ry="${geo.cap.ry}" ${attrs}/>`
+    : '';
+  return `<path d="${geo.d}" ${attrs}/>${cap}`;
+}
+
+function iconSvg(icon: NodeIcon, x: number, y: number, color: string): string {
+  const paths = iconPaths(icon)
+    .map((d) => `<path d="${d}"/>`)
+    .join('');
+  if (!paths) return '';
+  return `<g transform="translate(${x} ${y}) scale(${NODE_ICON_SIZE / 24})" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
 }
 
 function edgeSvg(edge: LayoutEdge, theme: Theme): string {
@@ -80,22 +88,31 @@ export function renderSvg(map: VibeMap, theme: Theme, layout: LayoutResult, evid
     const graph = layout as GraphLayout;
     const groups = new Map(graph.groups.map((g) => [g.id, g]));
     for (const group of graph.groups) {
-      parts.push(`<rect x="${group.x}" y="${group.y}" width="${group.w}" height="${group.h}" rx="18" fill="#f1f3f5" fill-opacity="0.55" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="6 5"/>`);
-      parts.push(`<text x="${group.x + 16}" y="${group.y + 24}" font-size="14" font-weight="700" fill="#495057">${esc(group.label)}</text>`);
+      const accent = group.color ? ACCENT_COLORS[group.color] : null;
+      const fill = accent ? accent.fill : '#f1f3f5';
+      const stroke = accent ? accent.stroke : '#adb5bd';
+      const ink = accent ? accent.stroke : '#495057';
+      parts.push(`<rect x="${group.x}" y="${group.y}" width="${group.w}" height="${group.h}" rx="18" fill="${fill}" fill-opacity="${accent ? '0.9' : '0.55'}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="6 5"/>`);
+      parts.push(`<text x="${group.x + 16}" y="${group.y + 24}" font-size="14" font-weight="700" fill="${ink}">${esc(group.label)}</text>`);
     }
     for (const edge of graph.edges) parts.push(edgeSvg(edge, theme));
+    const nodeById = map.type === 'graph' ? new Map(map.nodes.map((item) => [item.id, item])) : new Map();
     for (const node of graph.nodes) {
       const ev = evidence?.[node.id];
-      const shape = shapeForKind(node.kind);
-      const fill = fillForKind(node.kind, theme);
-      const stroke = ev?.status === 'stale' ? '#e03131' : ev?.status === 'declared' ? '#868e96' : node.pinned ? '#1971c2' : '#343a40';
+      const source = nodeById.get(node.id);
+      const visual = resolveNodeVisual(source ?? { kind: node.kind });
+      const accent = ACCENT_COLORS[visual.color];
+      const stroke = ev?.status === 'stale' ? '#e03131' : ev?.status === 'declared' ? '#868e96' : accent.stroke;
       const dashed = ev?.status === 'declared' || node.kind === 'external' || node.kind === 'note';
-      const group = node.group ? groups.get(node.group) : undefined;
-      void group;
-      const attrs = `fill="${fill}" fill-opacity="${node.kind === 'actor' ? '1' : '0.92'}" stroke="${stroke}" stroke-width="${theme.strokeWidth + (node.pinned ? 1 : 0)}"${dashed ? ' stroke-dasharray="7 5"' : ''}`;
-      const path = nodePath(shape, node);
-      const strokeAttrs = path.startsWith('<rect') ? `${attrs}/>` : `${attrs}/>`;
-      parts.push(`<g class="node">${path} ${strokeAttrs}${svgTextLines(node.labelLines, node.x + node.w / 2, node.y + node.h / 2, 20)}`);
+      const attrs = `fill="${accent.fill}" fill-opacity="${node.kind === 'actor' ? '1' : '0.92'}" stroke="${stroke}" stroke-width="${theme.strokeWidth + (node.pinned ? 1 : 0)}"${dashed ? ' stroke-dasharray="7 5"' : ''}`;
+      const iconW = visual.icon ? NODE_ICON_SIZE + NODE_ICON_GAP : 0;
+      const textWidth = Math.max(...node.labelLines.map((line) => measureText(line, 13)), 0);
+      const textX = node.x + node.w / 2 + iconW / 2;
+      const textY = node.y + node.h / 2 + shapeTextOffset(visual.shape, node);
+      const icon = visual.icon
+        ? iconSvg(visual.icon, node.x + node.w / 2 - (textWidth + iconW) / 2, node.y + node.h / 2 - NODE_ICON_SIZE / 2 + shapeTextOffset(visual.shape, node), accent.stroke)
+        : '';
+      parts.push(`<g class="node">${shapeSvg(visual.shape, node, attrs)}${icon}${svgTextLines(node.labelLines, textX, textY, 20)}`);
       if (ev && ev.status !== 'verified' && ev.status !== 'planned') {
         const badge = ev.status === 'stale' ? '!' : '?';
         const color = ev.status === 'stale' ? '#e03131' : '#868e96';
@@ -183,6 +200,11 @@ export function renderMermaid(map: VibeMap): string {
     const label = edge.label ? `|${edge.label.replace(/\|/g, '/')}|` : '';
     lines.push(`  ${sanitizeMermaidId(edge.from)} -->${label} ${sanitizeMermaidId(edge.to)}`);
   }
+  for (const node of map.nodes) {
+    if (!node.color) continue;
+    const accent = ACCENT_COLORS[node.color];
+    lines.push(`  style ${sanitizeMermaidId(node.id)} fill:${accent.fill},stroke:${accent.stroke},color:#1e1e1e`);
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -193,12 +215,20 @@ function sanitizeMermaidId(id: string): string {
 function mermaidNode(node: import('./types.js').VibeNode): string {
   const label = node.label.replace(/"/g, '&quot;');
   const id = sanitizeMermaidId(node.id);
-  switch (shapeForKind(node.kind)) {
+  switch (resolveNodeVisual(node).shape) {
+    case 'pill':
+      return `${id}(["${label}"])`;
     case 'ellipse':
-      return node.kind === 'actor' ? `${id}(["${label}"])` : `${id}[("${label}")]`;
+      return `${id}(("${label}"))`;
+    case 'cylinder':
+      return `${id}[("${label}")]`;
     case 'diamond':
       return `${id}{"${label}"}`;
-    case 'sticky':
+    case 'hexagon':
+      return `${id}{{"${label}"}}`;
+    case 'parallelogram':
+      return `${id}[/"${label}"/]`;
+    case 'note':
       return `${id}>"${label}"]`;
     default:
       return `${id}["${label}"]`;
@@ -297,7 +327,8 @@ export function renderExcalidraw(map: VibeMap, theme: Theme, layout: LayoutResul
   if (layout.type === 'graph') {
     for (const group of layout.groups) {
       const el = base(`vm-${map.title}-g-${group.id}`, 'rectangle', group.x, group.y, group.w, group.h);
-      el.backgroundColor = '#f1f3f5';
+      el.backgroundColor = group.color ? ACCENT_COLORS[group.color].fill : '#f1f3f5';
+      el.strokeColor = group.color ? ACCENT_COLORS[group.color].stroke : '#adb5bd';
       el.strokeStyle = 'dashed';
       el.strokeWidth = 1.5;
       el.opacity = 30;
@@ -316,14 +347,18 @@ export function renderExcalidraw(map: VibeMap, theme: Theme, layout: LayoutResul
         elements.push(textElement(`vm-${map.title}-el-${edge.id}`, edge.label, edge.labelPos.x - 40, edge.labelPos.y - 10, 13, theme));
       }
     }
+    const excalidrawNodeById = map.type === 'graph' ? new Map(map.nodes.map((item) => [item.id, item])) : new Map();
     for (const node of layout.nodes) {
-      const shape = shapeForKind(node.kind);
-      const type = shape === 'ellipse' ? 'ellipse' : shape === 'diamond' ? 'diamond' : 'rectangle';
+      const source = excalidrawNodeById.get(node.id);
+      const visual = resolveNodeVisual(source ?? { kind: node.kind });
+      const accent = ACCENT_COLORS[visual.color];
+      const type = visual.shape === 'ellipse' ? 'ellipse' : visual.shape === 'diamond' ? 'diamond' : 'rectangle';
       const id = `vm-${mapId}-n-${node.id}`;
       const el = base(id, type, node.x, node.y, node.w, node.h);
-      el.backgroundColor = fillForKind(node.kind, theme);
-      el.roundness = shape === 'rounded' ? { type: 3 } : null;
-      el.customData = { vm: { kind: 'node', id: node.id } };
+      el.backgroundColor = accent.fill;
+      el.strokeColor = accent.stroke;
+      el.roundness = visual.shape === 'rounded' || visual.shape === 'pill' ? { type: 3 } : null;
+      el.customData = { vm: { kind: 'node', id: node.id, shape: visual.shape } };
       if (node.kind === 'external') el.strokeStyle = 'dashed';
       elements.push(el);
       elements.push(textElement(`${id}-label`, node.labelLines.join('\n'), node.x + 12, node.y + node.h / 2 - (node.labelLines.length * 10), 15, theme, node.id));

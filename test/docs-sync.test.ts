@@ -7,7 +7,10 @@ import {
   GROUP_KINDS,
   MAP_LEVELS,
   MAP_TYPES,
+  NODE_COLORS,
+  NODE_ICONS,
   NODE_KINDS,
+  NODE_SHAPES,
   NODE_STATUSES,
 } from '../src/core/types.js';
 import { defaultConfig } from '../src/core/defaults.js';
@@ -71,6 +74,18 @@ describe('docs/FORMAT.md matches the code', () => {
 
   it('lists every status', () => {
     expect(namesFrom('- Statuses:')).toEqual([...NODE_STATUSES]);
+  });
+
+  it('lists every node shape, in code order', () => {
+    expect(namesFrom('- Shapes:')).toEqual([...NODE_SHAPES]);
+  });
+
+  it('lists every node colour, in code order', () => {
+    expect(namesFrom('- Colours:')).toEqual([...NODE_COLORS]);
+  });
+
+  it('lists every node icon, in code order', () => {
+    expect(namesFrom('- Icons:')).toEqual([...NODE_ICONS]);
   });
 
   it('lists every edge kind', () => {

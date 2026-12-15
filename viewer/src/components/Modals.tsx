@@ -4,8 +4,9 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { CommandPalette } from '@astryxdesign/core/CommandPalette';
 import { Table, TableBody, TableRow, TableCell } from '@astryxdesign/core/Table';
 import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead';
-import type { NodeKind, NodeStatus, ProjectConfig } from '@core/types';
+import type { NodeColor, NodeIconRef, NodeKind, NodeShapeName, NodeStatus, ProjectConfig } from '@core/types';
 import { EDGE_KINDS, NODE_KINDS, NODE_STATUSES } from '@core/types';
+import { StyleEditor, type StyleValue } from './StyleEditor';
 import { api, type ProjectInfo, type SearchResult } from '../api';
 import { Modal, Badge } from './ui';
 import { copyText } from '../util';
@@ -88,12 +89,21 @@ export function AddNodeModal({
 }: {
   startConnect?: string | null;
   onClose: () => void;
-  onCreate: (node: { label: string; kind: NodeKind; status: NodeStatus; description?: string }) => Promise<void>;
+  onCreate: (node: {
+    label: string;
+    kind: NodeKind;
+    status: NodeStatus;
+    description?: string;
+    shape?: NodeShapeName;
+    color?: NodeColor;
+    icon?: NodeIconRef;
+  }) => Promise<void>;
 }): React.ReactElement {
   const [label, setLabel] = useState('');
   const [kind, setKind] = useState<NodeKind>('component');
   const [status, setStatus] = useState<NodeStatus>('planned');
   const [description, setDescription] = useState('');
+  const [appearance, setAppearance] = useState<StyleValue>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -111,7 +121,15 @@ export function AddNodeModal({
             onClick={() => {
               setBusy(true);
               setError(null);
-              void onCreate({ label: label.trim(), kind, status, description: description.trim() || undefined })
+              void onCreate({
+                label: label.trim(),
+                kind,
+                status,
+                description: description.trim() || undefined,
+                shape: appearance.shape ?? undefined,
+                color: appearance.color ?? undefined,
+                icon: appearance.icon ?? undefined,
+              })
                 .then(onClose)
                 .catch((err) => setError((err as Error).message))
                 .finally(() => setBusy(false));
@@ -150,6 +168,10 @@ export function AddNodeModal({
         <span>Description</span>
         <textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} />
       </label>
+      <details className="modal-appearance">
+        <summary>Appearance</summary>
+        <StyleEditor kind={kind} value={appearance} onChange={(patch) => setAppearance((current) => ({ ...current, ...patch }))} />
+      </details>
       {error ? <p className="inline-error">{error}</p> : null}
     </Modal>
   );

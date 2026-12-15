@@ -28,8 +28,32 @@ export function nodeLockHash(node: VibeNode): string {
     tags: node.tags,
     phase: node.phase,
     drill: node.drill,
+    shape: node.shape,
+    color: node.color,
+    icon: node.icon,
   };
   return hashObject(semantic);
+}
+
+/** Pre-appearance hash, accepted once so existing lock files stay valid. */
+function legacyNodeLockHash(node: VibeNode): string {
+  return hashObject({
+    id: node.id,
+    label: node.label,
+    kind: node.kind,
+    group: node.group,
+    status: node.status,
+    description: node.description,
+    plain: node.plain,
+    refs: node.refs,
+    tags: node.tags,
+    phase: node.phase,
+    drill: node.drill,
+  });
+}
+
+export function nodeLockMatches(stored: string, node: VibeNode): boolean {
+  return stored === nodeLockHash(node) || stored === legacyNodeLockHash(node);
 }
 
 export function isNodeLocked(locks: LockFile, mapId: string, nodeId: string): boolean {
@@ -53,7 +77,7 @@ export function unlockNode(project: Project, mapId: string, nodeId: string): Loc
 export function lockStatus(locks: LockFile, mapId: string, node: VibeNode): 'none' | 'locked' | 'modified' {
   const hash = locks.locks[lockKey(mapId, node.id)];
   if (!hash) return 'none';
-  return hash === nodeLockHash(node) ? 'locked' : 'modified';
+  return nodeLockMatches(hash, node) ? 'locked' : 'modified';
 }
 
 export function lockCount(locks: LockFile): number {

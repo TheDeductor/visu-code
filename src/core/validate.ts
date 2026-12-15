@@ -105,16 +105,19 @@ export async function validateProjectAsync(project: Project, opts: CheckOptions 
   const report = validateProject(project, opts);
 
   // Layer layout-quality checks on graph maps.
-  const engine: LayoutEngineName = project.theme.layoutEngine ?? 'legacy';
   const loaded = loadAllMaps(project);
   const cacheDir = path.join(project.vibemapDir, '.cache', 'layout-quality');
 
   for (const mapItem of loaded.maps) {
     if (mapItem.map.type !== 'graph') continue;
+    // A map may pick its own engine; otherwise the theme decides.
+    const engine: LayoutEngineName = mapItem.map.layoutEngine ?? project.theme.layoutEngine ?? 'legacy';
 
     const file = mapItem.file;
     const map = mapItem.map;
-    const contentHash = crypto.createHash('sha1').update(JSON.stringify(map)).digest('hex');
+    // The engine is part of the key: the same map lays out differently (and
+    // scores differently) under legacy and ELK.
+    const contentHash = crypto.createHash('sha1').update(`${engine}\u0000${JSON.stringify(map)}`).digest('hex');
 
     // Check cache
     let quality: ReturnType<typeof layoutQuality> | null = null;

@@ -3,13 +3,20 @@ import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
-import type { ChangeEntry, CodeRef, NodeKind, NodeStatus, VibeNode } from '@core/types';
+import type { ChangeEntry, CodeRef, NodeAppearancePatch, NodeColor, NodeIconRef, NodeKind, NodePatch, NodeShapeName, NodeStatus, VibeNode } from '@core/types';
 import { NODE_KINDS, NODE_STATUSES } from '@core/types';
 import { kindLabel } from '@core/theme';
 import { api, type MapDetail } from '../api';
 import { Badge } from './ui';
 import { Icon } from './icons';
+import { StyleEditor } from './StyleEditor';
 import { classNames, copyText, shortPath } from '../util';
+
+type NodeDraft = Omit<Partial<VibeNode>, 'shape' | 'color' | 'icon'> & {
+  shape?: NodeShapeName | null;
+  color?: NodeColor | null;
+  icon?: NodeIconRef | null;
+};
 
 export function Inspector({
   detail,
@@ -19,6 +26,7 @@ export function Inspector({
   changes,
   onSelectNode,
   onUpdateNode,
+  onPreviewStyle,
   onDeleteNode,
   onLock,
   onStartWalkthrough,
@@ -32,7 +40,8 @@ export function Inspector({
   beginner: boolean;
   changes: ChangeEntry[];
   onSelectNode: (id: string) => void;
-  onUpdateNode: (id: string, set: Partial<VibeNode>) => Promise<void>;
+  onUpdateNode: (id: string, set: NodePatch) => Promise<void>;
+  onPreviewStyle?: (id: string, patch: NodeAppearancePatch | null) => void;
   onDeleteNode: (id: string) => Promise<void>;
   onLock: (id: string, locked: boolean) => Promise<void>;
   onStartWalkthrough: () => void;
@@ -43,7 +52,7 @@ export function Inspector({
   const graph = detail?.map.type === 'graph' ? detail.map : null;
   const node = graph?.nodes.find((item) => item.id === selectedNodeId) ?? null;
   const evidence = node ? detail?.evidence[node.id] : undefined;
-  const [draft, setDraft] = useState<Partial<VibeNode>>({});
+  const [draft, setDraft] = useState<NodeDraft>({});
   const [refs, setRefs] = useState<Array<{ path: string; symbol: string }>>([]);
   const [tags, setTags] = useState('');
   const [saving, setSaving] = useState(false);
@@ -65,12 +74,21 @@ export function Inspector({
       status: node.status ?? 'built',
       description: node.description ?? '',
       plain: node.plain ?? '',
+      shape: node.shape ?? null,
+      color: node.color ?? null,
+      icon: node.icon ?? null,
     });
     setRefs((node.refs ?? []).map((ref) => ({ path: ref.path, symbol: ref.symbol ?? '' })));
     setTags((node.tags ?? []).join(', '));
     setCode(null);
     setCodeError(null);
-  }, [node?.id, node?.label, node?.kind, node?.status, node?.description, node?.plain, node?.refs, node?.tags]);
+  }, [node?.id, node?.label, node?.kind, node?.status, node?.description, node?.plain, node?.refs, node?.tags, node?.shape, node?.color, node?.icon]);
+
+  useEffect(() => {
+    if (!node) return;
+    const id = node.id;
+    return () => onPreviewStyle?.(id, null);
+  }, [node?.id, onPreviewStyle]);
 
   const connections = useMemo(() => {
     if (!graph || !node) return { incoming: [], outgoing: [] };
@@ -261,7 +279,7 @@ export function Inspector({
             ...(existing?.lines ? { lines: existing.lines } : {}),
           };
         });
-      const next: Partial<VibeNode> = {
+      const next: NodePatch = {
         label: String(draft.label ?? '').trim(),
         kind: draft.kind as NodeKind,
         status: draft.status as NodeStatus,
@@ -272,8 +290,12 @@ export function Inspector({
           .split(',')
           .map((tag) => tag.trim())
           .filter(Boolean),
+        shape: draft.shape ?? null,
+        color: draft.color ?? null,
+        icon: draft.icon ?? null,
       };
       await onUpdateNode(node.id, next);
+      onPreviewStyle?.(node.id, null);
       onToast('Node saved and locked.', 'ok');
     } catch (error) {
       onToast((error as Error).message, 'error');
@@ -381,6 +403,23 @@ export function Inspector({
             </div>
 
             <div className="inspector-section">
+              <div className="section-title">Appearance</div>
+              <StyleEditor
+                kind={(draft.kind as NodeKind | undefined) ?? node.kind}
+                value={{ shape: draft.shape ?? null, color: draft.color ?? null, icon: draft.icon ?? null }}
+                onChange={(patch) => {
+                  setDraft((current) => ({ ...current, ...patch }));
+                  onPreviewStyle?.(node.id, patch);
+                }}
+                onReset={() => {
+                  const reset: NodeAppearancePatch = { shape: null, color: null, icon: null };
+                  setDraft((current) => ({ ...current, ...reset }));
+                  onPreviewStyle?.(node.id, reset);
+                }}
+              />
+            </div>
+
+            <div className="inspector-section">
               <div className="section-title">Code refs</div>
               {refs.map((ref, index) => (
                 <div key={index} className="ref-editor">
@@ -407,7 +446,21 @@ export function Inspector({
               <Button
                 label="Reset"
                 variant="ghost"
-                onClick={() => setDraft({ ...draft, label: node.label, kind: node.kind, description: node.description ?? '', plain: node.plain ?? '', status: node.status ?? 'built' })}
+                onClick={() => {
+                  setDraft({
+                    label: node.label,
+                    kind: node.kind,
+                    status: node.status ?? 'built',
+                    description: node.description ?? '',
+                    plain: node.plain ?? '',
+                    shape: node.shape ?? null,
+                    color: node.color ?? null,
+                    icon: node.icon ?? null,
+                  });
+                  setRefs((node.refs ?? []).map((ref) => ({ path: ref.path, symbol: ref.symbol ?? '' })));
+                  setTags((node.tags ?? []).join(', '));
+                  onPreviewStyle?.(node.id, null);
+                }}
               />
               <Button label="Delete" variant="destructive" onClick={() => void onDeleteNode(node.id)} />
             </div>

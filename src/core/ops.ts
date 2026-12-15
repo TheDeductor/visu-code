@@ -21,7 +21,7 @@ import {
   WalkthroughStepSchema,
 } from './schema.js';
 import { documentToString, canonicalJson, parseYamlText, sha1 } from './yaml.js';
-import { nodeLockHash } from './locks.js';
+import { nodeLockMatches } from './locks.js';
 import { slugify, toPosix } from './paths.js';
 
 export class OpsError extends Error {
@@ -177,7 +177,7 @@ function assertLocks(before: VibeMap, after: VibeMap, locks: LockFile, mapId: st
     const a = afterById.get(nodeId);
     if (!a) {
       issues.push(`E009 locked node "${nodeId}" would be removed.`);
-    } else if (hash !== nodeLockHash(a)) {
+    } else if (!nodeLockMatches(hash, a)) {
       issues.push(`E009 locked node "${nodeId}" would be modified.`);
     }
   }
@@ -235,11 +235,21 @@ export function applyOpsToContent(
       if (index === -1) throw new OpsError(`Node "${op.id}" does not exist.`, 'E004', [], opIndex);
       if ('id' in op.set) throw new OpsError('Use rename_node to change an id.', 'OPS', [], opIndex);
       const existing = map.nodes[index]!;
-      const updated = { ...existing, ...op.set };
-      const parsedNode = NodeSchema.safeParse(updated);
-      if (!parsedNode.success) throw new OpsError(`update_node "${op.id}" is invalid.`, 'E002', zodMessages(parsedNode.error), opIndex);
+      const merged: Record<string, unknown> = { ...existing };
+      const cleared: string[] = [];
       for (const [key, value] of Object.entries(op.set)) {
-        if (value === undefined) continue;
+        if (value === null) {
+          cleared.push(key);
+          delete merged[key];
+        } else if (value !== undefined) {
+          merged[key] = value;
+        }
+      }
+      const parsedNode = NodeSchema.safeParse(merged);
+      if (!parsedNode.success) throw new OpsError(`update_node "${op.id}" is invalid.`, 'E002', zodMessages(parsedNode.error), opIndex);
+      for (const key of cleared) doc.deleteIn(['nodes', index, key]);
+      for (const [key, value] of Object.entries(op.set)) {
+        if (value === undefined || value === null) continue;
         doc.setIn(['nodes', index, key], value);
       }
       statements.push(`update_node ${op.id}`);
