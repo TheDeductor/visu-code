@@ -1,21 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { startServer, type RunningServer } from '../../src/server/server.js';
 import { loadProject, readLayout } from '../../src/core/project.js';
 import { loadMap } from '../../src/core/maps.js';
 import { renderFormat } from '../../src/core/render.js';
+import { makeLayoutMapsProject } from '../helpers.js';
 
 describe('Phase 6 screenshots and export polish', () => {
   let server: RunningServer;
   let browser: Browser;
   let page: Page;
+  let root: string;
+  let cleanup: (() => void) | undefined;
 
   beforeAll(async () => {
-    fs.mkdirSync(path.join(process.cwd(), 'docs', 'screens'), { recursive: true });
     const staticDir = path.join(process.cwd(), 'dist', 'web');
-    server = await startServer({ root: process.cwd(), port: 0, quiet: true, staticDir });
+    const made = await makeLayoutMapsProject();
+    root = made.root;
+    cleanup = made.cleanup;
+    server = await startServer({ root, port: 0, quiet: true, staticDir });
     browser = await chromium.launch({ channel: 'chrome', headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await context.addInitScript(() => {
@@ -28,6 +32,7 @@ describe('Phase 6 screenshots and export polish', () => {
   afterAll(async () => {
     await browser?.close();
     await server?.close();
+    cleanup?.();
   });
 
   async function openAndCapture(name: string): Promise<void> {
@@ -37,14 +42,14 @@ describe('Phase 6 screenshots and export polish', () => {
     const zoomText = await page.locator('.zoom-label').innerText();
     const zoom = parseInt(zoomText.replace('%', ''), 10) / 100;
     expect(zoom, `${name} zoom`).toBeGreaterThanOrEqual(0.7);
-    await page.screenshot({ path: path.join(process.cwd(), 'docs', 'screens', `${name}.png`) });
+    await page.screenshot({ path: path.join(root, `${name}.png`) });
   }
 
   it('captures 00-overview at zoom >= 0.7 in light and dark', async () => {
     await openAndCapture('00-overview');
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(process.cwd(), 'docs', 'screens', '00-overview-dark.png') });
+    await page.screenshot({ path: path.join(root, '00-overview-dark.png') });
     await page.emulateMedia({ colorScheme: 'light' });
   });
 
@@ -53,7 +58,7 @@ describe('Phase 6 screenshots and export polish', () => {
   });
 
   it('SVG exports use label halos instead of white label boxes', () => {
-    const project = loadProject(process.cwd());
+    const project = loadProject(root);
     for (const id of ['00-overview', 'agent-workflow']) {
       const loaded = loadMap(project, id);
       const svg = renderFormat(loaded.map, project.theme, 'svg', undefined, readLayout(project, id), id);

@@ -187,3 +187,21 @@ export function readMapYaml(project: Project, id: string): string {
 export function loadFreshProject(root: string): Project {
   return loadProject(root);
 }
+
+/** Temp project with the tracked layout maps copied into .vibemap/maps. */
+export async function makeLayoutMapsProject(): Promise<{ root: string; project: Project; cleanup: () => void }> {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vibemap-maps-'));
+  await initProject(root, { agents: ['generic'], hooks: false, scan: false });
+  const mapsDir = path.join(root, '.vibemap', 'maps');
+  const sourceDir = path.join(process.cwd(), 'test', 'layout', 'maps');
+  for (const entry of fs.readdirSync(sourceDir)) {
+    if (entry.endsWith('.vmap.yaml')) {
+      fs.copyFileSync(path.join(sourceDir, entry), path.join(mapsDir, entry));
+    }
+  }
+  return {
+    root,
+    project: loadProject(root),
+    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+  };
+}
